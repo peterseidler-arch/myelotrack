@@ -70,8 +70,12 @@ Stateless JSON API. Every PHI route is scoped to the signed-in patient:
 `requireAuth` verifies the session and binds `req.repo` to
 `repo.forUser(userId)`, so a controller can only reach that patient's data.
 It is a patient-facing app, not a clinic system: no user can see another's
-record. Sign-up and sign-in are passkeys (WebAuthn, discoverable credentials);
-a new passkey registered while signed out creates a new account.
+record. Sign-up and sign-in use a passkey (WebAuthn, discoverable credentials)
+or an email + password; either one, used while signed out, creates a new
+account. Passwords are hashed with scrypt, and failed password sign-ins are
+rate-limited per IP and per email (in-process; move to shared storage before
+running many instances). `ALLOW_SIGNUP=false` closes sign-up to signed-out
+visitors so a public URL can't be used to open accounts.
 
 Storage sits behind a repository interface with two implementations, chosen by
 `DATA_BACKEND`: `memory` (local dev, seeded sample data) and `postgres`
@@ -80,13 +84,29 @@ backend is Postgres, and the encryption and session secrets are set. See
 [`database-schema.md`](database-schema.md) for the isolation model.
 
 ```
-POST   /api/v1/auth/login              # passwordless / passkey preferred
+GET    /api/v1/auth/me                 # signed in? any accounts? sign-up open?
+POST   /api/v1/auth/password/signup    # new account: email + password
+POST   /api/v1/auth/password/login     # sign in: email + password
+PUT    /api/v1/auth/password           # signed in: add/change email + password
+GET    /api/v1/auth/{registration,authentication}/options  # passkey ceremonies
+POST   /api/v1/auth/{registration,authentication}/verify
+POST   /api/v1/auth/logout
 GET    /api/v1/symptoms?from=&to=      # daily MPN-SAF entries
 POST   /api/v1/symptoms                # create/replace today's entry
 GET    /api/v1/medications             # regimen
+POST   /api/v1/medications             # add one (patient-entered)
+PATCH  /api/v1/medications/:id         # edit, or stop with { active: false }
+POST   /api/v1/medications/import      # save a med list read on the device
 POST   /api/v1/medications/:id/doses   # log a dose (taken / skipped / late)
+PUT    /api/v1/medications/:id/doses   # dose diary: one record per scheduled dose (+ tablets/mg)
+DELETE /api/v1/medications/:id/doses?scheduledFor=   # clear one dose record
+GET    /api/v1/medications/doses?from=&to=   # dose records in a window
+GET    /api/v1/medications/history     # all medications incl. stopped
+GET    /api/v1/reports                 # visit reports sent (newest first)
+POST   /api/v1/reports                 # record an approved, sent report
 GET    /api/v1/labs?analyte=&source=   # aggregated results, filterable
 GET    /api/v1/labs/analytes           # distinct analytes seen
+POST   /api/v1/labs/import             # save results parsed from MyChart PDFs
 GET    /api/v1/pallor                  # photo entries (metadata + signed URLs)
 POST   /api/v1/pallor                  # upload a new photo (multipart → object store)
 GET    /api/v1/integrations/:source/connect   # begin SMART auth → { authorizeUrl }
@@ -129,7 +149,27 @@ MSK runs Epic. Patient-facing access is via **SMART on FHIR** using the
 Auth is the SMART standalone-launch OAuth2 flow (PKCE), refresh-token backed.
 LOINC codes drive analyte mapping (e.g. Hemoglobin `718-7`, Platelets `777-3`,
 Leukocytes `6690-2`, Neutrophils absolute `751-8`, Blasts/100 leukocytes
-`709-7`). We store the raw LOINC alongside our internal analyte key.
+`709-7`, Creatinine `2160-0`, eGFR `98979-8`, BUN `3094-0`, AST `1920-8`, ALT
+`1742-6`, LDH `2532-0`, Uric acid `3084-1`, Urine albumin/creatinine `9318-7`).
+We store the raw LOINC alongside our internal analyte key. The analyte
+catalog lives in `web/src/data/analytes.js`, mirrored by
+`server/src/data/analytes.js` (a test keeps them in sync).
+
+#### MyChart PDF import (works today, no API access needed)
+
+Until SMART on FHIR is live, results come in from MyChart printouts: the
+"Test Details" page for a panel (CBC, CMP, …) and the "Result Trends" page for
+one test's history. The PDF is read **in the browser** with pdf.js
+(`web/src/lib/mychart/`) — its bytes never leave the device — and only the
+parsed values go to `POST /api/v1/labs/import`. Every result keeps its own
+lab-printed reference range, so flags match what MyChart showed.
+
+The server owns everything derived (unit, LOINC, flag) and the dedup key,
+`mychart:<source>:<analyte>:<YYYY-MM-DD>` in `provenance.externalId`: one draw
+per test per care team per day. Re-importing a printout is a no-op, and a
+date-only Trends row never overwrites a draw already stored with its exact
+collection time. Components MyeloTrack doesn't track, and values printed in an
+unexpected unit, are skipped rather than guessed at.
 
 #### Capital Health — Epic FHIR R4
 
@@ -190,8 +230,8 @@ This is PHI. Non-negotiables before any real backend serves real data:
 - **Encryption in transit** — TLS everywhere; HSTS; no mixed content.
 - **Audit logging** — append-only log of every read/write to PHI (who, what,
   when, from where), retained per policy and never mutated in place.
-- **Access control** — passwordless/passkey auth, short-lived access tokens,
-  refresh rotation. OAuth refresh tokens for the FHIR sources stored encrypted
+- **Access control** — passkey or scrypt-hashed password sign-in, rate-limited
+  password attempts, HttpOnly signed session cookies (14 days). OAuth refresh tokens for the FHIR sources stored encrypted
   and never returned to the client.
 - **HIPAA-compliant hosting** — Google Cloud under its **BAA**, using only
   products on Google's HIPAA-covered list (Cloud Run, Cloud SQL, Cloud Storage,
@@ -200,7 +240,7 @@ This is PHI. Non-negotiables before any real backend serves real data:
 - **Data minimization** — pull only the analytes and resources the app uses;
   don't hoard the whole record.
 
-Status (November 2026): passkey sign-in, per-patient isolation (code + RLS),
+Status (November 2026): passkey and password sign-in, per-patient isolation (code + RLS),
 the append-only audit table, encrypted tokens and images, and the
 production start-up guard are implemented. Still to do before real patients:
 signing the BAA under the owning entity, CMEK and retention decisions, and

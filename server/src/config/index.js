@@ -30,8 +30,8 @@ export const config = {
   // hosts the client separately.
   webDir: process.env.WEB_DIR || '',
   dataBackend: process.env.DATA_BACKEND || 'memory',
-  // Postgres connection string (DATA_BACKEND=postgres). On Cloud Run with the
-  // Cloud SQL connector: postgresql://USER:PASS@/DB?host=/cloudsql/PROJECT:REGION:INSTANCE
+  // Postgres connection string (DATA_BACKEND=postgres). In production this is
+  // Cloud SQL's private IP over the VPC, TLS on (see scripts/setup-gcp.sh).
   databaseUrl: process.env.DATABASE_URL || '',
   isProduction: process.env.NODE_ENV === 'production',
   corsOrigins: (process.env.CORS_ORIGINS || 'http://localhost:5173')
@@ -66,6 +66,11 @@ export const config = {
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean),
+    // Whether a signed-out visitor may create a new account (passkey or
+    // password). Set ALLOW_SIGNUP=false once your accounts exist, so a public
+    // URL can't be used to open new ones. Signed-in users can always add a
+    // passkey or password to their own account.
+    allowSignup: process.env.ALLOW_SIGNUP !== 'false',
     // HMAC secret for session tokens. Defaults to the field key if unset.
     sessionSecret: process.env.SESSION_SECRET || process.env.FIELD_ENCRYPTION_KEY || '',
   },

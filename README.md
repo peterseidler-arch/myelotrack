@@ -31,7 +31,7 @@ npm run dev:web
 npm run dev:server
 
 npm run build          # production build of the web client → web/dist
-npm test               # server tests (node:test)
+npm test               # server + web tests (node:test)
 npm run lint           # ESLint across both workspaces
 npm run format         # Prettier
 ```
@@ -79,14 +79,33 @@ is a data-source swap, not a rewrite. Full detail in
 - **Today** — MPN-SAF TSS daily check-in (10 validated items → 0–100 score
   dial), weight, and today's due meds.
 - **Meds** — per-dose logging (taken/skipped) and rolling adherence.
-- **Labs** — CBC trends (Hgb, platelets, WBC, ANC, blasts) **aggregated across
-  MSK and Capital Health**, every value tagged with its source institution.
+- **Meds** — add, edit or stop medications by hand, or import a PDF of a
+  medication list (a table with medication / dose / schedule columns; read on
+  the device, reviewed before saving). Schedule wording becomes suggested
+  dose times.
+- **Clinical trial** — trial drugs grouped and highlighted; a dose diary per
+  trial (cycle / day, taken or missed, time, tablets → mg) in the shape of the
+  study's paper diary.
+- **Visit report** — everything since the last report (trial adherence and
+  missed doses, symptoms, weight, new labs, medication changes, notes),
+  reviewed by the patient, rendered to PDF on the device (with diary pages),
+  and sent from the phone's share sheet. The next report starts where the
+  last one ended.
+- **Labs** — CBC (Hgb, platelets, WBC, ANC, blasts), kidney (creatinine, eGFR,
+  BUN, urine albumin/creatinine), liver (AST, ALT), LDH and uric acid trends
+  **aggregated across MSK and Capital Health**, every value tagged with its
+  source institution and flagged against its own lab's range.
+- **Import from MyChart** — pick MyChart "Test Details" or "Result Trends" PDFs;
+  they're parsed on the device, reviewed, then saved (re-imports are no-ops).
 - **Pallor** — conjunctiva eye-photo tracking with camera capture + fallback.
 - **Score** — subtype-aware risk scoring (DIPSS for myelofibrosis,
   IPSET-thrombosis for ET, PV risk) from the clinical profile and labs.
 - **Trends** — check-in totals and key labs over time.
-- **Sign-in & onboarding** — passkey (WebAuthn) accounts, first-run consent.
-- **Settings** — clinical profile, care-team connections (SMART on FHIR to
+- **Sign-in & onboarding** — email + password or passkey (WebAuthn) accounts,
+  first-run consent. Set `ALLOW_SIGNUP=false` to stop new accounts once yours
+  exist.
+- **Settings** — sign-in (add/change password, sign out), units (lb/kg,
+  °F/°C), clinical profile, care-team connections (SMART on FHIR to
   Epic), and "Your data": export everything or erase it.
 
 ## Progressive web app
@@ -101,7 +120,7 @@ without a connection. The service worker is only active in a production build
 ## Data sensitivity
 
 No real health data until it runs under a signed BAA. In production
-(`NODE_ENV=production`) the server refuses to start unless passkey sign-in is
+(`NODE_ENV=production`) the server refuses to start unless sign-in is
 on, the backend is Postgres with a role that can't bypass row-level security,
 and the encryption and session secrets are set. See
 `docs/architecture.md` → "Data sensitivity & compliance".
