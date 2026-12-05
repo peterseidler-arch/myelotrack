@@ -147,8 +147,9 @@ The core of the app: CBC-centric results **aggregated across care teams**,
 one row per analyte per draw. `source` + `provenance` always say which
 institution a value came from.
 
-Columns: `analyte` (canonical key: `hemoglobin`, `hematocrit`, `platelets`,
-`wbc`, `anc`, `blasts`, …), `loinc`, `value`, `unit`, `ref_low`, `ref_high`,
+Columns: `analyte` (canonical key from the catalog in
+`server/src/data/analytes.js`: blood counts and CBC indices, kidney, liver,
+`ldh`, `uricAcid`, `magnesium`, `tryptase`, `urineProtein`, …), `loinc`, `value`, `unit`, `ref_low`, `ref_high`,
 `flag` (`low` \| `high` \| `critical` \| `normal`), `collected_at`,
 `reported_at`, `source` (`msk` \| `capital-health` \| `apple-health` \|
 `manual`), `provenance` (jsonb: `system`, `resourceType`, `externalId`, …),

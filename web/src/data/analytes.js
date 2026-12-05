@@ -32,6 +32,18 @@ export const ANALYTES = {
     refHigh: 0,
     loinc: '709-7',
   },
+  rbc: { label: 'RBC', unit: 'M/µL', refLow: 4.5, refHigh: 5.9, loinc: '789-8' },
+  hematocrit: {
+    label: 'Hematocrit',
+    unit: '%',
+    refLow: 41,
+    refHigh: 53,
+    loinc: '4544-3',
+  },
+  mcv: { label: 'MCV', unit: 'fL', refLow: 80, refHigh: 100, loinc: '787-2' },
+  mch: { label: 'MCH', unit: 'pg', refLow: 27, refHigh: 33, loinc: '785-6' },
+  mchc: { label: 'MCHC', unit: 'g/dL', refLow: 32, refHigh: 36, loinc: '786-4' },
+  rdw: { label: 'RDW', unit: '%', refLow: 11.5, refHigh: 14.5, loinc: '788-0' },
 
   // --- Kidney ---
   creatinine: {
@@ -56,6 +68,20 @@ export const ANALYTES = {
     refHigh: 30,
     loinc: '9318-7',
   },
+  urineProtein: {
+    label: 'Urine protein',
+    unit: 'mg/dL',
+    refLow: null,
+    refHigh: null,
+    loinc: '2888-6',
+  },
+  magnesium: {
+    label: 'Magnesium',
+    unit: 'mg/dL',
+    refLow: 1.6,
+    refHigh: 2.6,
+    loinc: '19123-9',
+  },
 
   // --- Liver ---
   ast: { label: 'AST', unit: 'U/L', refLow: null, refHigh: 37, loinc: '1920-8' },
@@ -69,6 +95,15 @@ export const ANALYTES = {
     refLow: 3.8,
     refHigh: 8.5,
     loinc: '3084-1',
+  },
+
+  // --- Mast cells ---
+  tryptase: {
+    label: 'Tryptase',
+    unit: 'µg/L',
+    refLow: null,
+    refHigh: 10.9,
+    loinc: '21582-2',
   },
 };
 
