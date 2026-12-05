@@ -18,11 +18,18 @@ import { ANALYTES } from '../../data/analytes.js';
 /** MyChart component name → canonical analyte key. First match wins. */
 const NAME_PATTERNS = [
   ['uacr', /^malb\s*crt\s*ratio|albumin\s*\/\s*creat|microalb\w*\s*\/\s*creat/i],
+  ['urineProtein', /^prot\w*\s*tot\w*\s*conc|^(total\s*)?protein,?\s*(random\s*)?urine/i],
   ['hemoglobin', /^(hgb|hemoglobin)\b/i],
   ['platelets', /^(platelet count|platelets?|plt)\b/i],
   ['wbc', /^(wbc|white blood cell|leukocytes?)\b(?!:)/i],
   ['anc', /^(abs(olute)?\.?\s*neut|anc\b)/i],
   ['blasts', /\bblasts?\b/i],
+  ['rbc', /^(rbc|red blood cell( count)?|erythrocytes?)\b(?!:)/i],
+  ['hematocrit', /^(hct|hematocrit)\b/i],
+  ['mchc', /^mchc\b/i],
+  ['mch', /^mch\b/i],
+  ['mcv', /^mcv\b/i],
+  ['rdw', /^rdw\b(?![-\s]*sd)/i],
   ['creatinine', /^creatinine(,?\s*(serum|plasma|blood))?$/i],
   ['egfr', /^egfr\b/i],
   ['bun', /blood urea nitrogen|^bun\b/i],
@@ -30,6 +37,8 @@ const NAME_PATTERNS = [
   ['alt', /alanine aminotransferase|^(alt|sgpt)\b/i],
   ['ldh', /^ldh\b|lactate dehydrogenase/i],
   ['uricAcid', /^uric acid\b/i],
+  ['magnesium', /^magnesium\b/i],
+  ['tryptase', /^tryptase\b/i],
 ];
 
 /**
@@ -43,6 +52,15 @@ const UNIT_ALIASES = {
   wbc: ['10*3/ul', '10^3/ul', 'x10e3/ul', 'k/ul', 'k/µl', 'thou/ul', '10*9/l'],
   anc: ['10*3/ul', '10^3/ul', 'x10e3/ul', 'k/ul', 'k/µl', 'thou/ul', '10*9/l'],
   blasts: ['%'],
+  rbc: ['10*6/ul', '10^6/ul', 'x10e6/ul', 'm/ul', 'm/µl', 'mil/ul', '10*12/l'],
+  hematocrit: ['%'],
+  mcv: ['fl'],
+  mch: ['pg'],
+  mchc: ['g/dl'],
+  rdw: ['%'],
+  urineProtein: ['mg/dl'],
+  magnesium: ['mg/dl'],
+  tryptase: ['ug/l', 'µg/l', 'mcg/l', 'ng/ml'],
   creatinine: ['mg/dl'],
   bun: ['mg/dl'],
   uricAcid: ['mg/dl'],
@@ -110,9 +128,16 @@ export function parseNumber(text) {
  */
 export function parseRange(text) {
   const s = String(text)
-    .replace(/^normal range:\s*/i, '')
+    .replace(/^normal (range|value):\s*/i, '')
     .trim();
-  let m = /^([\d.,]+)\s*-\s*([\d.,]+)\s*(.*)$/.exec(s);
+  let m = /^(<=?|≤)\s*([\d.,]+)\s*(.*)$/.exec(s);
+  if (m) return { refLow: null, refHigh: num(m[2]), unit: m[3].trim() };
+  m = /^(>=?|≥)\s*([\d.,]+)\s*(.*)$/.exec(s);
+  if (m) return { refLow: num(m[2]), refHigh: null, unit: m[3].trim() };
+  // "See Comment mg/dL": no bounds, but the unit is still worth checking.
+  m = /^see (comment|note)s?\s*(.*)$/i.exec(s);
+  if (m && m[2].trim()) return { refLow: null, refHigh: null, unit: m[2].trim() };
+  m = /^([\d.,]+)\s*-\s*([\d.,]+)\s*(.*)$/.exec(s);
   if (m) return { refLow: num(m[1]), refHigh: num(m[2]), unit: m[3].trim() };
   m = /^([\d.,]+)\s*(.*?)\s*or below$/i.exec(s);
   if (m) return { refLow: null, refHigh: num(m[1]), unit: m[2].trim() };
@@ -120,6 +145,9 @@ export function parseRange(text) {
   if (m) return { refLow: num(m[1]), refHigh: null, unit: m[2].trim() };
   return null;
 }
+
+/** "Normal range: …" or, on some printouts, "Normal value: …". */
+const RANGE_LABEL = /^normal (range|value):/i;
 
 const num = (s) => Number(String(s).replace(/,/g, ''));
 const unitKey = (u) => String(u).toLowerCase().replace(/\s+/g, '');
@@ -198,7 +226,7 @@ function parseDetails(items) {
     when = value ? parseMyChartDate(value.str) : null;
   }
 
-  const rangeItems = items.filter((i) => /^Normal range:/i.test(i.str.trim()));
+  const rangeItems = items.filter((i) => RANGE_LABEL.test(i.str.trim()));
   const columnXs = [...new Set(rangeItems.map((r) => Math.round(r.x)))].sort(
     (a, b) => a - b,
   );
@@ -244,7 +272,7 @@ function parseTrends(items) {
   const results = [];
   const skipped = [];
 
-  const topRange = items.find((i) => /^Normal range:/i.test(i.str.trim()));
+  const topRange = items.find((i) => RANGE_LABEL.test(i.str.trim()));
   const nameItem = topRange && labelAbove(items, topRange);
   const name = nameItem?.str?.trim() || '';
   const header = {
@@ -311,12 +339,15 @@ export function parseMyChartItems(items) {
   const clean = items.filter((i) => i.str && i.str.trim());
   const isTrends = clean.some((i) => i.str.trim() === 'Result Trends');
   const isDetails =
-    !isTrends && clean.some((i) => /^(Normal range:|Collected on )/i.test(i.str.trim()));
+    !isTrends &&
+    clean.some(
+      (i) => RANGE_LABEL.test(i.str.trim()) || /^Collected on /i.test(i.str.trim()),
+    );
   const kind = isTrends ? 'trends' : isDetails ? 'details' : 'unknown';
 
   // Title: the test name for a trend; else the first heading under the banner.
   const sorted = [...clean].sort(byPosition);
-  const trendRange = isTrends && sorted.find((i) => /^Normal range:/i.test(i.str.trim()));
+  const trendRange = isTrends && sorted.find((i) => RANGE_LABEL.test(i.str.trim()));
   const title =
     (trendRange
       ? labelAbove(clean, trendRange)?.str

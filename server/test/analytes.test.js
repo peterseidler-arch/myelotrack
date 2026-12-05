@@ -28,7 +28,8 @@ test('computeFlag: one-sided ranges and a result’s own range win', () => {
   assert.equal(computeFlag('egfr', 120), 'normal'); // no upper bound
   assert.equal(computeFlag('hemoglobin', 13, { refLow: 12.5, refHigh: 16.2 }), 'normal');
   assert.equal(computeFlag('hemoglobin', 13), 'low'); // catalog default 13.5
-  assert.equal(computeFlag('hematocrit', 40), 'normal'); // unknown analyte, no crash
+  assert.equal(computeFlag('ferritin', 40), 'normal'); // unknown analyte, no crash
+  assert.equal(computeFlag('tryptase', 12), 'high'); // one-sided upper bound
 });
 
 test('FHIR: a mapped chemistry Observation flags against its own range', () => {

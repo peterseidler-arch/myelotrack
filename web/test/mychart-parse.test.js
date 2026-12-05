@@ -76,7 +76,7 @@ test('Test Details: reads each tracked component from a two-column panel', () =>
   assert.equal(out.source, 'msk');
 
   const by = Object.fromEntries(out.results.map((r) => [r.analyte, r]));
-  assert.deepEqual(Object.keys(by).sort(), ['hemoglobin', 'platelets', 'wbc']);
+  assert.deepEqual(Object.keys(by).sort(), ['hemoglobin', 'platelets', 'rbc', 'wbc']);
   assert.equal(by.wbc.value, 6.2);
   assert.equal(by.wbc.unit, 'K/µL'); // canonical unit, not the printed 10*3/uL
   assert.equal(by.hemoglobin.value, 11.1);
@@ -85,7 +85,49 @@ test('Test Details: reads each tracked component from a two-column panel', () =>
   assert.equal(by.platelets.value, 1020); // thousands separator
   assert.equal(by.wbc.dateOnly, false);
   assert.deepEqual(by.wbc.collectedAt, new Date(2026, 2, 3, 9, 5));
-  assert.ok(out.skipped.some((s) => s.startsWith('RBC')));
+  assert.equal(by.rbc.value, 4.4);
+  assert.equal(by.rbc.unit, 'M/µL'); // printed 10*6/uL
+  assert.deepEqual(out.skipped, []);
+});
+
+test('Test Details: CBC indices', () => {
+  const items = [
+    banner,
+    it(28, 77, 'Collected on Mar 3, 2026 9:05 AM'),
+    ...box(316, 235, 'HCT', '37.5 - 49.3 %', '40.1', [[371, '37.5']]),
+    ...box(34, 339, 'MCV', '80 - 98 fL', '88', [[96, '80']]),
+    ...box(316, 339, 'MCH', '27.0 - 33.0 pg', '30.0', [[371, '27.0']]),
+    ...box(34, 443, 'MCHC', '31.0 - 36.5 g/dL', '33.3', [[96, '31.0']]),
+    ...box(316, 443, 'RDW', '12.2 - 15.1 %', '16.0', [[371, '12.2']], 'High'),
+    it(28, 690, 'Ordering provider:'),
+  ];
+  const out = parseMyChartItems(items);
+  const by = Object.fromEntries(out.results.map((r) => [r.analyte, r.value]));
+  assert.deepEqual(by, { hematocrit: 40.1, mcv: 88, mch: 30, mchc: 33.3, rdw: 16 });
+});
+
+test('Test Details: a "Normal value: See Comment" box with no range', () => {
+  const items = [
+    banner,
+    it(28, 63, 'PROTEIN ,RANDOM URINE'),
+    it(28, 77, 'Collected on Mar 3, 2026 9:20 AM'),
+    it(28, 110, 'Results'),
+    it(34, 132, 'Prot Tot Conc'),
+    it(34, 146, 'Normal value: See Comment mg/dL'),
+    it(50, 170, 'Value'),
+    it(50, 184, '42.0'),
+    it(34, 213, 'Reference range not established'),
+    it(28, 238, 'Ordering provider:'),
+  ];
+  const out = parseMyChartItems(items);
+  assert.equal(out.kind, 'details');
+  assert.equal(out.results.length, 1);
+  const [r] = out.results;
+  assert.equal(r.analyte, 'urineProtein');
+  assert.equal(r.value, 42);
+  assert.equal(r.unit, 'mg/dL');
+  assert.equal(r.refLow, null);
+  assert.equal(r.refHigh, null);
 });
 
 test('Test Details: one-sided ranges, footnotes, and page breaks', () => {
@@ -206,6 +248,37 @@ test('Result Trends: reads every row with its own range', () => {
   assert.equal(c.value, 25);
 });
 
+test('Result Trends: "Normal value: <=" ranges (tryptase)', () => {
+  const items = [
+    banner,
+    it(28, 63, 'Result Trends'),
+    it(34, 155, 'Tryptase Level'),
+    it(34, 168, 'Normal value: <=10.9 ug/L'),
+    it(39, 386, 'Date'),
+    it(161, 386, 'Value'),
+    it(307, 386, 'Normal Range'),
+  ];
+  [
+    ['Feb 2, 2026', '12.0', 'High'],
+    ['Jan 5, 2026', '9.5'],
+  ].forEach(([date, value, flag], i) => {
+    const y = 420 + i * 39;
+    items.push(it(39, y, date), it(161, y - 7, value), it(161, y + 6, 'ug/L'));
+    if (flag) items.push(it(198, y, flag));
+    items.push(it(307, y, '<=10.9 ug/L'));
+  });
+  const out = parseMyChartItems(items);
+  assert.equal(out.kind, 'trends');
+  assert.equal(out.title, 'Tryptase Level');
+  assert.deepEqual(
+    out.results.map((r) => [r.analyte, r.value, r.unit, r.refLow, r.refHigh]),
+    [
+      ['tryptase', 12, 'µg/L', null, 10.9],
+      ['tryptase', 9.5, 'µg/L', null, 10.9],
+    ],
+  );
+});
+
 test('mergeResults: one per analyte per day, timed draw beats date-only', () => {
   const timed = {
     analyte: 'ldh',
@@ -243,8 +316,23 @@ test('helpers', () => {
     unit: '%',
   });
   assert.equal(parseRange('See Comment'), null);
+  assert.deepEqual(parseRange('Normal value: <=10.9 ug/L'), {
+    refLow: null,
+    refHigh: 10.9,
+    unit: 'ug/L',
+  });
+  assert.deepEqual(parseRange('>= 60 mL/min'), {
+    refLow: 60,
+    refHigh: null,
+    unit: 'mL/min',
+  });
+  assert.deepEqual(parseRange('See Comment mg/dL'), {
+    refLow: null,
+    refHigh: null,
+    unit: 'mg/dL',
+  });
 
-  assert.deepEqual(parseNumber('1,410'), { value: 1410 });
+  assert.deepEqual(parseNumber('1,250'), { value: 1250 });
   assert.deepEqual(parseNumber('>90'), { value: 90, qualifier: '>' });
   assert.equal(parseNumber('No value'), null);
   assert.equal(parseNumber('Nov 20, 2026'), null);
@@ -261,7 +349,12 @@ test('helpers', () => {
   assert.equal(matchAnalyte('Neutrophil Man'), null); // a %, not the absolute count
   assert.equal(matchAnalyte('Lactate Dehydrogenase'), 'ldh');
   assert.equal(matchAnalyte('Microalbumin/Creatinine Ratio'), 'uacr');
-  assert.equal(matchAnalyte('Magnesium, Plasma'), null);
+  assert.equal(matchAnalyte('Magnesium, Plasma'), 'magnesium');
+  assert.equal(matchAnalyte('MCHC'), 'mchc');
+  assert.equal(matchAnalyte('MCH'), 'mch');
+  assert.equal(matchAnalyte('RDW-SD'), null); // fL, not the % we track
+  assert.equal(matchAnalyte('Protein, Total'), null); // serum, not urine
+  assert.equal(matchAnalyte('Ferritin'), null);
 
   assert.ok(unitMatches('uacr', 'mg/G Creat'));
   assert.ok(unitMatches('egfr', 'mL/min/1.73m2'));

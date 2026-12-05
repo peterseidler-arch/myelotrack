@@ -18,6 +18,11 @@ export const LOINC_TO_ANALYTE = {
   '6690-2': 'wbc',
   '751-8': 'anc',
   '709-7': 'blasts',
+  '789-8': 'rbc',
+  '787-2': 'mcv',
+  '785-6': 'mch',
+  '786-4': 'mchc',
+  '788-0': 'rdw',
   '2160-0': 'creatinine',
   '98979-8': 'egfr', // CKD-EPI 2021 (race-free)
   '62238-1': 'egfr', // CKD-EPI (older reports)
@@ -29,6 +34,9 @@ export const LOINC_TO_ANALYTE = {
   '2532-0': 'ldh',
   '14804-9': 'ldh', // LDH, lactate → pyruvate reaction
   '3084-1': 'uricAcid',
+  '2888-6': 'urineProtein',
+  '19123-9': 'magnesium',
+  '21582-2': 'tryptase',
 };
 
 /**
