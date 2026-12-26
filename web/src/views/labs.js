@@ -4,7 +4,7 @@ import { fmtDate, formatVal } from '../lib/format.js';
 import { lineChart } from '../lib/charts.js';
 import { SOURCES } from '../data/sources.js';
 import { labFlag, flagWord } from '../data/labs.js';
-import { ANALYTES, refText } from '../data/analytes.js';
+import { ANALYTES, ANALYTE_GROUPS, analyteGroup, refText } from '../data/analytes.js';
 import { USE_API } from '../config.js';
 import { openLabImportSheet } from '../ui/lab-import.js';
 
@@ -15,8 +15,19 @@ const importButton = () =>
     'Import from MyChart',
   );
 
-// UI-only selection state (which analyte is shown); persists across re-renders.
+// UI-only selection state; persists across re-renders.
 let activeAnalyte = 'hemoglobin';
+let activeRange = '1y';
+let selectedAt = null; // collectedAt of the inspected draw; null = latest
+let showAll = false;
+
+const RANGES = [
+  ['3m', '3M', 91],
+  ['1y', '1Y', 366],
+  ['5y', '5Y', 1827],
+  ['all', 'All', Infinity],
+];
+const HISTORY_PREVIEW = 8;
 
 /** Render the Labs tab: cross-care-team CBC trends with source provenance. */
 export function renderLabs(container) {
@@ -42,18 +53,43 @@ export function renderLabs(container) {
 
   container.append(importButton());
 
-  // --- Analyte chips ---
+  // --- Group switcher, then the analytes in that group ---
+  const group = analyteGroup(activeAnalyte);
+  const groups = ANALYTE_GROUPS.map(([name]) => name).filter((name) =>
+    analyteKeys.some((k) => analyteGroup(k) === name),
+  );
+  const pick = (key) => {
+    activeAnalyte = key;
+    selectedAt = null;
+    showAll = false;
+    renderLabs(container);
+  };
+  if (groups.length > 1) {
+    container.append(
+      el(
+        'div',
+        { class: 'lab-groups' },
+        groups.map((name) =>
+          el(
+            'button',
+            {
+              class: name === group ? 'active' : '',
+              onclick: () => pick(analyteKeys.find((k) => analyteGroup(k) === name)),
+            },
+            name,
+          ),
+        ),
+      ),
+    );
+  }
   const tabs = el('div', { class: 'lab-tabs' });
-  for (const key of analyteKeys) {
+  for (const key of analyteKeys.filter((k) => analyteGroup(k) === group)) {
     tabs.append(
       el(
         'button',
         {
           class: 'chip' + (key === activeAnalyte ? ' active' : ''),
-          onclick: () => {
-            activeAnalyte = key;
-            renderLabs(container);
-          },
+          onclick: () => pick(key),
         },
         labs[key].label,
       ),
@@ -62,14 +98,36 @@ export function renderLabs(container) {
   container.append(tabs);
 
   const analyte = labs[activeAnalyte];
-  const last = analyte.series[analyte.series.length - 1];
-  const flag = labFlag(labs, activeAnalyte, last.value, last);
+  const latest = analyte.series[analyte.series.length - 1];
+
+  // --- Time range: only offer ranges that would show something different ---
+  const firstT = new Date(analyte.series[0].collectedAt).getTime();
+  const lastT = new Date(latest.collectedAt).getTime();
+  const spanDays = (lastT - firstT) / 864e5;
+  const ranges = RANGES.filter(
+    ([, , days], i) => days === Infinity || spanDays > (RANGES[i - 1]?.[2] ?? 0),
+  );
+  if (!ranges.some(([id]) => id === activeRange)) activeRange = 'all';
+  const days = RANGES.find(([id]) => id === activeRange)[2];
+  const series = analyte.series.filter(
+    (p) => lastT - new Date(p.collectedAt).getTime() <= days * 864e5,
+  );
+  const shown = { ...analyte, series: series.length ? series : [latest] };
+
+  let selIndex = shown.series.length - 1;
+  if (selectedAt) {
+    const i = shown.series.findIndex((p) => String(p.collectedAt) === String(selectedAt));
+    if (i >= 0) selIndex = i;
+  }
+  const point = shown.series[selIndex];
+  const flag = labFlag(labs, activeAnalyte, point.value, point);
+  const isLatest = point === latest;
 
   // --- Headline value + chart ---
   const card = el('div', { class: 'card' });
   card.append(
     el('div', { class: 'chart-val' }, [
-      el('span', { class: 'big' }, formatVal(last.value)),
+      el('span', { class: 'big' }, formatVal(point.value)),
       el('span', { class: 'unit' }, analyte.unit),
       el('span', { class: 'rng' }, [
         el('div', { class: 'flag-' + flag, style: 'font-weight:700' }, flagWord(flag)),
@@ -78,7 +136,7 @@ export function renderLabs(container) {
           {},
           activeAnalyte === 'blasts'
             ? 'ref 0%'
-            : refText(analyte.refLow, analyte.refHigh),
+            : refText(point.refLow ?? analyte.refLow, point.refHigh ?? analyte.refHigh),
         ),
       ]),
     ]),
@@ -87,39 +145,70 @@ export function renderLabs(container) {
     el(
       'div',
       { style: 'font-size:13px;color:var(--label-2);margin-bottom:12px' },
-      `${fmtDate(last.collectedAt, { month: 'short', day: 'numeric' })} · ${SOURCES[last.source].name}`,
+      `${isLatest ? 'Latest · ' : ''}${fmtDate(point.collectedAt, {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      })} · ${SOURCES[point.source]?.name || point.source}`,
     ),
   );
-  card.append(lineChart(analyte, activeAnalyte));
+  card.append(
+    lineChart(shown, activeAnalyte, {
+      selected: selIndex,
+      onSelect: (i) => {
+        selectedAt = shown.series[i].collectedAt;
+        renderLabs(container);
+      },
+    }),
+  );
 
-  // Source legend for this analyte.
-  const seenSources = [...new Set(analyte.series.map((p) => p.source))];
-  const legend = el('div', { class: 'legend' });
-  for (const source of seenSources) {
-    legend.append(
-      el('div', { class: 'k' }, [
-        el('span', { class: 'sw', style: `background:${SOURCES[source].color}` }),
-        SOURCES[source].name,
-      ]),
+  if (spanDays > 91) {
+    card.append(
+      el(
+        'div',
+        { class: 'seg small' },
+        ranges.map(([id, label]) =>
+          el(
+            'button',
+            {
+              class: id === activeRange ? 'active' : '',
+              onclick: () => {
+                activeRange = id;
+                selectedAt = null;
+                renderLabs(container);
+              },
+            },
+            label,
+          ),
+        ),
+      ),
     );
   }
-  card.append(legend);
+
+  // Source legend, only when more than one care team contributed.
+  const seenSources = [...new Set(shown.series.map((p) => p.source))];
+  if (seenSources.length > 1) {
+    const legend = el('div', { class: 'legend' });
+    for (const source of seenSources) {
+      legend.append(
+        el('div', { class: 'k' }, [
+          el('span', { class: 'sw', style: `background:${SOURCES[source]?.color}` }),
+          SOURCES[source]?.name || source,
+        ]),
+      );
+    }
+    card.append(legend);
+  }
   container.append(card);
 
-  // --- Cross-team callout ---
-  const note = el('div', {
-    class: 'card',
-    style: 'background:rgba(10,132,255,0.08);border-color:rgba(10,132,255,0.25)',
-  });
-  note.innerHTML = `<div style="font-size:14px;line-height:1.45"><b>Aggregated across care teams.</b>
-    This trend merges draws from MSK and Capital Health into one timeline — each point keeps its
-    source. Neither portal shows the other's results on its own.</div>`;
-  container.append(note);
-
   // --- All results (newest first) ---
-  container.append(el('div', { class: 'section-title' }, 'All results'));
   const list = el('div', { class: 'card tight' });
-  for (const point of [...analyte.series].reverse()) {
+  const history = [...analyte.series].reverse();
+  const visible = showAll ? history : history.slice(0, HISTORY_PREVIEW);
+  container.append(
+    el('div', { class: 'section-title' }, `All results · ${history.length}`),
+  );
+  for (const point of visible) {
     const pointFlag = labFlag(labs, activeAnalyte, point.value, point);
     list.append(
       el('div', { class: 'row' }, [
@@ -153,12 +242,27 @@ export function renderLabs(container) {
       ]),
     );
   }
+  if (history.length > visible.length) {
+    list.append(
+      el(
+        'button',
+        {
+          class: 'show-more',
+          onclick: () => {
+            showAll = true;
+            renderLabs(container);
+          },
+        },
+        `Show all ${history.length} results`,
+      ),
+    );
+  }
   container.append(list);
   container.append(
     el(
       'p',
       { class: 'disclaimer' },
-      'Reference ranges are lab-provided and vary by institution; each result is flagged against its own lab’s range.' +
+      'Tap the chart to see any draw. Results from every care team share one timeline, and each is flagged against its own lab’s range.' +
         (USE_API
           ? ''
           : ' Offline mode: values are sample data, and imports last until you refresh.'),
