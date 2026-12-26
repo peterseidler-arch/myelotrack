@@ -29,6 +29,13 @@ export const LOINC_TO_ANALYTE = {
   '3094-0': 'bun',
   '9318-7': 'uacr',
   '14959-1': 'uacr', // microalbumin/creatinine
+  '2951-2': 'sodium',
+  '2823-3': 'potassium',
+  '2075-0': 'chloride',
+  '2028-9': 'co2',
+  '33037-3': 'anionGap',
+  '2345-7': 'glucose',
+  '17861-6': 'calcium',
   '1920-8': 'ast',
   '1742-6': 'alt',
   '2532-0': 'ldh',

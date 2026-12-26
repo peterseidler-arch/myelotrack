@@ -125,7 +125,7 @@ test('rejects bad input', async () => {
     [{ source: 'elsewhere', results: [ldh('2026-01-05', 1)] }, /source/],
     [{ source: 'msk', results: [] }, /non-empty/],
     [
-      { source: 'msk', results: [{ ...ldh('2026-01-05', 1), analyte: 'sodium' }] },
+      { source: 'msk', results: [{ ...ldh('2026-01-05', 1), analyte: 'ferritin' }] },
       /not supported/,
     ],
     [{ source: 'msk', results: [{ ...ldh('2026-01-05', 1), value: '1' }] }, /value/],

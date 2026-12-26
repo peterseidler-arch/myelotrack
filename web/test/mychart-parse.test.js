@@ -279,6 +279,67 @@ test('Result Trends: "Normal value: <=" ranges (tryptase)', () => {
   );
 });
 
+test('Panel Result Trends: a Component × date table split across pages', () => {
+  const header = (y, dates) => [
+    it(56, y, 'Component'),
+    ...dates.map((d, k) => it(187 + k * 80, y, d)),
+  ];
+  const items = [
+    it(36, 76, 'Result Trends'),
+    it(48, 144, 'Jan 5, 2025 - Feb 9, 2025 (Table 1 of 1)'),
+    ...header(160, ['Jan 5, 2025', 'Feb 9, 2025']),
+    // A wrapped range, and an empty row.
+    it(56, 175, 'Sodium'),
+    it(56, 188, 'Normal Range: 135 -'),
+    it(56, 202, '145 mEq/L'),
+    it(191, 188, '139 mEq/L'),
+    it(56, 216, 'Anion Gap'),
+    it(56, 230, 'Normal Range: 8 - 16'),
+    it(56, 243, 'mEq/L'),
+    // Values staggered above the name line, units wrapped onto a second line.
+    it(256, 293, '58 mL/min/1.73'),
+    it(283, 306, 'm2'),
+    it(271, 309, 'Low'),
+    it(56, 299, 'eGFR (Creatinine) 2021'),
+    it(174, 306, '90 mL/min/1.73'),
+    it(202, 319, 'm2'),
+    it(56, 312, 'Normal Range: >=60'),
+    it(56, 326, 'mL/min/1.73 m2'),
+    // A two-line name.
+    it(56, 341, 'Blood Urea Nitrogen'),
+    it(56, 354, '(BUN)'),
+    it(56, 367, 'Normal Range: 6 - 20'),
+    it(56, 380, 'mg/dL'),
+    it(270, 367, '18 mg/dL'),
+    // An untracked component with a value.
+    it(56, 395, 'Corrected Calcium'),
+    it(191, 395, '9.1 mg/dL'),
+    // Page break: the header repeats.
+    ...header(858, ['Jan 5, 2025', 'Feb 9, 2025']),
+    it(56, 872, 'Calcium'),
+    it(56, 886, 'Normal Range: 8.5 - 10.5'),
+    it(56, 899, 'mg/dL'),
+    it(189, 886, '9.4 mg/dL'),
+    it(268, 886, '10.8 mg/dL'),
+    it(281, 899, 'High'),
+  ];
+  const out = parseMyChartItems(items);
+  assert.equal(out.kind, 'table');
+  const rows = out.results
+    .map((r) => [r.analyte, r.value, r.refLow, r.refHigh, r.collectedAt.getMonth()])
+    .sort((a, b) => a[0].localeCompare(b[0]) || a[4] - b[4]);
+  assert.deepEqual(rows, [
+    ['bun', 18, 6, 20, 1],
+    ['calcium', 9.4, 8.5, 10.5, 0],
+    ['calcium', 10.8, 8.5, 10.5, 1],
+    ['egfr', 90, 60, null, 0],
+    ['egfr', 58, 60, null, 1],
+    ['sodium', 139, 135, 145, 0],
+  ]);
+  assert.ok(out.results.every((r) => r.dateOnly));
+  assert.deepEqual(out.skipped, ['Corrected Calcium: not a tracked test']);
+});
+
 test('mergeResults: one per analyte per day, timed draw beats date-only', () => {
   const timed = {
     analyte: 'ldh',
@@ -355,6 +416,10 @@ test('helpers', () => {
   assert.equal(matchAnalyte('RDW-SD'), null); // fL, not the % we track
   assert.equal(matchAnalyte('Protein, Total'), null); // serum, not urine
   assert.equal(matchAnalyte('Ferritin'), null);
+  assert.equal(matchAnalyte('Carbon Dioxide (CO2) Total'), 'co2');
+  assert.equal(matchAnalyte('Potassium, Plasma'), 'potassium');
+  assert.equal(matchAnalyte('Corrected Calcium'), null);
+  assert.equal(matchAnalyte('Calcium, Ionized'), null);
 
   assert.ok(unitMatches('uacr', 'mg/G Creat'));
   assert.ok(unitMatches('egfr', 'mL/min/1.73m2'));
