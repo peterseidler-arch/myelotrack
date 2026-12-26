@@ -408,6 +408,9 @@ test('helpers', () => {
   assert.equal(matchAnalyte('Creatinine'), 'creatinine');
   assert.equal(matchAnalyte('Abs Neutro Man'), 'anc');
   assert.equal(matchAnalyte('Neutrophil Man'), null); // a %, not the absolute count
+  assert.equal(matchAnalyte('Abs Total Lymphocytes'), 'lymphocytes');
+  assert.equal(matchAnalyte('Abs Baso Man'), 'basophils');
+  assert.equal(matchAnalyte('Basophil Man'), null);
   assert.equal(matchAnalyte('Lactate Dehydrogenase'), 'ldh');
   assert.equal(matchAnalyte('Microalbumin/Creatinine Ratio'), 'uacr');
   assert.equal(matchAnalyte('Magnesium, Plasma'), 'magnesium');
