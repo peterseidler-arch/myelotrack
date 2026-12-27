@@ -1179,3 +1179,96 @@ svg.spark {
 .report-preview {
   margin-bottom: 12px;
 }
+
+/* Lab chart */
+svg.lab-chart .grid {
+  stroke: var(--separator-op);
+  stroke-width: 1;
+}
+svg.lab-chart .axis {
+  fill: var(--label-3);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+svg.lab-chart .band {
+  fill: rgba(48, 209, 88, 0.1);
+}
+svg.lab-chart .ref {
+  stroke: rgba(48, 209, 88, 0.45);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+svg.lab-chart .line {
+  fill: none;
+  stroke: var(--blue);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+svg.lab-chart .pt {
+  stroke: var(--bg-elev);
+  stroke-width: 1.5;
+}
+svg.lab-chart .pt.dense {
+  stroke: none;
+}
+svg.lab-chart .cursor {
+  stroke: var(--label-3);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+.lab-groups {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+  overflow-x: auto;
+}
+.lab-groups::-webkit-scrollbar {
+  display: none;
+}
+.lab-groups button {
+  flex: none;
+  border: 0;
+  background: none;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--label-2);
+  border-radius: 8px;
+}
+.lab-groups button.active {
+  color: var(--blue);
+  background: var(--bg-elev-2);
+}
+.seg.small {
+  display: flex;
+  gap: 4px;
+  margin: 10px 0 4px;
+}
+.seg.small button {
+  flex: 1;
+  border: 0;
+  padding: 6px 0;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--bg-elev-2);
+  color: var(--label-2);
+}
+.seg.small button.active {
+  background: var(--label);
+  color: var(--bg-elev);
+}
+.show-more {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: none;
+  padding: 12px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--blue);
+}

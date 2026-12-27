@@ -107,6 +107,56 @@ export const ANALYTES = {
   },
 };
 
+/**
+ * How the Labs screen groups analytes. Keys not in the catalog are ignored,
+ * and catalog keys missing here fall into "Other".
+ */
+export const ANALYTE_GROUPS = [
+  [
+    'Blood counts',
+    [
+      'hemoglobin',
+      'platelets',
+      'wbc',
+      'anc',
+      'lymphocytes',
+      'monocytes',
+      'eosinophils',
+      'basophils',
+      'blasts',
+      'rbc',
+      'hematocrit',
+      'mcv',
+      'mch',
+      'mchc',
+      'rdw',
+    ],
+  ],
+  ['Kidney', ['creatinine', 'egfr', 'bun', 'uacr', 'urineProtein']],
+  [
+    'Chemistry',
+    [
+      'sodium',
+      'potassium',
+      'chloride',
+      'co2',
+      'anionGap',
+      'glucose',
+      'calcium',
+      'magnesium',
+      'uricAcid',
+      'ldh',
+    ],
+  ],
+  ['Liver', ['ast', 'alt']],
+  ['Other', ['tryptase']],
+];
+
+/** The group name for an analyte key. */
+export function analyteGroup(key) {
+  return ANALYTE_GROUPS.find(([, keys]) => keys.includes(key))?.[0] ?? 'Other';
+}
+
 /** Display label for an analyte key (unknown keys fall back to the key). */
 export const analyteLabel = (key) => ANALYTES[key]?.label || key;
 
