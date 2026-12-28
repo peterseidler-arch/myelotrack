@@ -117,6 +117,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     }),
+  passwordReset: (token, newPassword) =>
+    request('/api/v1/auth/password/reset', {
+      method: 'POST',
+      body: JSON.stringify({ token, newPassword }),
+    }),
   setPassword: (body) =>
     request('/api/v1/auth/password', { method: 'PUT', body: JSON.stringify(body) }),
   authenticationVerify: (assertion) =>

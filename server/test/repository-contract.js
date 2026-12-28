@@ -203,6 +203,38 @@ export function runRepositoryContract(name, makeRepo) {
     assert.equal(await repo.getPasswordLogin(email), null);
   });
 
+  t('password reset: only if unchanged since the link was issued', async () => {
+    const { repo, a, b } = await setup();
+    const email = `reset-${a}@example.com`;
+    await repo.setPasswordLogin(a, { email, passwordHash: 'h1' });
+    await repo.setPasswordLogin(b, {
+      email: `other-${b}@example.com`,
+      passwordHash: 'x',
+    });
+
+    const before = new Date(Date.now() - 60_000);
+    const later = new Date(Date.now() + 60_000);
+    assert.equal(
+      await repo.resetPassword(email, { passwordHash: 'h2', issuedAt: before }),
+      null,
+    );
+    assert.equal((await repo.getPasswordLogin(email)).passwordHash, 'h1');
+
+    assert.equal(
+      await repo.resetPassword(email, { passwordHash: 'h2', issuedAt: later }),
+      a,
+    );
+    assert.equal((await repo.getPasswordLogin(email)).passwordHash, 'h2');
+    assert.equal((await repo.getPasswordLoginForUser(b)).passwordHash, 'x');
+    assert.equal(
+      await repo.resetPassword('nobody@example.com', {
+        passwordHash: 'h',
+        issuedAt: later,
+      }),
+      null,
+    );
+  });
+
   t('medications: create, update, stop, scoped per patient', async () => {
     const { A, B } = await setup();
     const med = await A.createMedication({

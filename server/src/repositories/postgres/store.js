@@ -177,6 +177,21 @@ export async function createPostgresRepository({
       }
     },
 
+    /**
+     * Replace the password on an existing login, but only if the login hasn't
+     * changed since `issuedAt` (what makes a reset link single use; one atomic
+     * UPDATE, so racing requests can't both win). Returns the user id, or null
+     * if nothing matched.
+     */
+    async resetPassword(email, { passwordHash, issuedAt }) {
+      const row = await one(
+        `UPDATE password_logins SET password_hash = $2, updated_at = now()
+         WHERE email = $1 AND updated_at < $3 RETURNING user_id`,
+        [email, passwordHash, issuedAt],
+      );
+      return row?.user_id ?? null;
+    },
+
     // --- WebAuthn ceremony challenges ---
     async saveChallenge(challenge, { purpose, userId = null }) {
       await pool.query('DELETE FROM auth_challenges WHERE expires_at < now()');

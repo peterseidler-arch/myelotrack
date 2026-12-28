@@ -22,7 +22,7 @@ export function createMemoryRepository({ seed = true } = {}) {
   const users = new Map();
   const patients = new Map(); // userId -> PHI bucket
   const credentials = []; // { id, userId, publicKey, counter, transports }
-  const passwordLogins = new Map(); // userId -> { userId, email, passwordHash }
+  const passwordLogins = new Map(); // userId -> { userId, email, passwordHash, updatedAt }
   const challenges = new Map(); // challenge -> { purpose, userId, expiresAt }
   const auditLog = [];
 
@@ -111,12 +111,12 @@ export function createMemoryRepository({ seed = true } = {}) {
     // --- Email + password logins (one per user; email unique) ---
     /** Look up a login by normalized email (global: this is how sign-in finds the user). */
     getPasswordLogin(email) {
-      for (const l of passwordLogins.values()) if (l.email === email) return { ...l };
+      for (const l of passwordLogins.values())
+        if (l.email === email) return mapPasswordLogin(l);
       return null;
     },
     getPasswordLoginForUser(userId) {
-      const l = passwordLogins.get(userId);
-      return l ? { ...l } : null;
+      return mapPasswordLogin(passwordLogins.get(userId));
     },
     countPasswordLogins() {
       return passwordLogins.size;
@@ -126,9 +126,22 @@ export function createMemoryRepository({ seed = true } = {}) {
       for (const l of passwordLogins.values()) {
         if (l.email === email && l.userId !== userId) throw emailTaken();
       }
-      const record = { userId, email, passwordHash };
+      const record = { userId, email, passwordHash, updatedAt: new Date() };
       passwordLogins.set(userId, record);
-      return { ...record };
+      return mapPasswordLogin(record);
+    },
+    /**
+     * Replace the password on an existing login, but only if the login hasn't
+     * changed since `issuedAt` (what makes a reset link single use). Returns
+     * the user id, or null if nothing matched.
+     */
+    resetPassword(email, { passwordHash, issuedAt }) {
+      for (const l of passwordLogins.values()) {
+        if (l.email !== email || l.updatedAt >= issuedAt) continue;
+        Object.assign(l, { passwordHash, updatedAt: new Date() });
+        return l.userId;
+      }
+      return null;
     },
 
     // --- WebAuthn ceremony challenges (single use, short-lived) ---
@@ -158,6 +171,10 @@ export function createMemoryRepository({ seed = true } = {}) {
 
     computeFlag,
   };
+}
+
+function mapPasswordLogin(l) {
+  return l ? { userId: l.userId, email: l.email, passwordHash: l.passwordHash } : null;
 }
 
 function emailTaken() {

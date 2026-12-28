@@ -6,6 +6,7 @@ import globals from 'globals';
  * - web/src   → browser globals, ES modules
  * - server/src → node globals, ES modules
  * - server/test → node + test globals
+ * - scripts, web/test → node globals
  */
 export default [
   {
@@ -31,7 +32,7 @@ export default [
     },
   },
   {
-    files: ['server/**/*.js'],
+    files: ['server/**/*.js', 'scripts/**/*.mjs', 'web/test/**/*.js'],
     languageOptions: {
       globals: { ...globals.node },
     },
