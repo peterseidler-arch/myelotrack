@@ -7,6 +7,20 @@ refer to the original `peter-seidler/myelotrack` repository; everything from
 
 ## Unreleased
 
+### Import a lab history file
+
+- Labs → Import now also takes a MyeloTrack lab history file (JSON), so years
+  of results from several labs come in at once. Like the PDFs, it is read on
+  the device and reviewed before saving.
+- Quest Diagnostics is a lab source, with its own color on charts and pills.
+- Overlaps are safe: one result per test, per lab, per day, so a history file
+  doesn't duplicate PDFs that were already imported.
+- Large imports are sent in batches, and the review list shows the newest 100
+  results with "Show all".
+- Without a server (plain `npm run dev`), importing real results for a test now
+  removes that test's sample values, so made-up numbers can't mix into a real
+  trend.
+
 ### Ask your results (AI) — Labs
 
 - New "Ask your results" box on the Labs screen. Ask a question in plain words

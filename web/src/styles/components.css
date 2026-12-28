@@ -80,6 +80,10 @@
   color: #1a8f4a;
   background: rgba(52, 199, 89, 0.16);
 }
+.pill.src-quest {
+  color: #1b7f97;
+  background: rgba(48, 176, 199, 0.16);
+}
 .pill.src-apple-health {
   color: #3a3a3c;
   background: rgba(60, 60, 67, 0.1);

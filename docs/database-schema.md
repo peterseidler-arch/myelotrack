@@ -151,7 +151,7 @@ Columns: `analyte` (canonical key from the catalog in
 `server/src/data/analytes.js`: blood counts and CBC indices, kidney, liver,
 `ldh`, `uricAcid`, `magnesium`, `tryptase`, `urineProtein`, …), `loinc`, `value`, `unit`, `ref_low`, `ref_high`,
 `flag` (`low` \| `high` \| `critical` \| `normal`), `collected_at`,
-`reported_at`, `source` (`msk` \| `capital-health` \| `apple-health` \|
+`reported_at`, `source` (`msk` \| `capital-health` \| `quest` \| `apple-health` \|
 `manual`), `provenance` (jsonb: `system`, `resourceType`, `externalId`, …),
 `external_id`.
 

@@ -18,8 +18,8 @@ export const analytes = asyncHandler(async (req, res) => {
   res.json({ data: await repo(req).listAnalytes() });
 });
 
-// Care teams a printout can be attributed to (see web/src/data/sources.js).
-const IMPORT_SOURCES = new Set(['msk', 'capital-health', 'manual']);
+// Where an imported result can come from (see web/src/data/sources.js).
+const IMPORT_SOURCES = new Set(['msk', 'capital-health', 'quest', 'manual']);
 const MAX_RESULTS = 500;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -88,7 +88,8 @@ function toLabRecord(r, i, source) {
 }
 
 /**
- * POST /api/v1/labs/import — save results parsed from MyChart printouts.
+ * POST /api/v1/labs/import — save results parsed from MyChart printouts or a
+ * lab-history file.
  * Body: `{ source, results: [{ analyte, value, refLow, refHigh, collectedAt,
  * day, dateOnly, qualifier? }] }`. Responds with how many were added,
  * updated, or already on file.
