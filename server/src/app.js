@@ -10,6 +10,7 @@ import { createStorage } from './storage/index.js';
 import { createAttemptLimiter } from './lib/rate-limit.js';
 import { createVertexAsker } from './lib/ask/vertex.js';
 import { createAskLimiter } from './controllers/ask.js';
+import { createIdentityPlatform } from './lib/identity-platform.js';
 
 /**
  * Build the Express app around a repository. Kept as a factory (no side
@@ -33,6 +34,9 @@ export function createApp(repo, deps = {}) {
   app.locals.asker = deps.asker !== undefined ? deps.asker : defaultAsker();
   app.locals.askLimiter =
     deps.askLimiter ?? createAskLimiter({ limit: config.ask.hourlyLimit });
+  // Identity Platform holds passwords and sends reset emails when configured;
+  // null keeps the built-in scrypt logins. Tests inject a fake.
+  app.locals.identity = deps.identity !== undefined ? deps.identity : defaultIdentity();
   // Image storage is optional: only available once an encryption key is set.
   // Without it, image uploads are rejected but the rest of the API works.
   app.locals.storage =
@@ -71,4 +75,10 @@ function defaultAsker() {
   const { enabled, projectId, region, model, fallbackModel } = config.ask;
   if (!enabled || !projectId) return null;
   return createVertexAsker({ projectId, region, model, fallbackModel });
+}
+
+function defaultIdentity() {
+  const { apiKey, projectId } = config.identity;
+  if (!apiKey || !projectId) return null;
+  return createIdentityPlatform({ apiKey, projectId, continueUrl: config.appUrl });
 }

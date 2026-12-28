@@ -30,11 +30,23 @@ refer to the original `peter-seidler/myelotrack` repository; everything from
 - Note: Claude Opus 5.6 needs Anthropic's standard 30-day data retention on
   Vertex too, so it can't run under a zero-data-retention arrangement.
 
-### Planned
+### Sign-in through Google Cloud Identity Platform
 
-- Sign-in moves to Google Identity Platform (decided 2026-12-28), instead of
-  Auth0, because it is covered by the existing Google Cloud BAA. It will send
-  password reset and verification emails.
+- Email + password sign-in can now run on Google Cloud Identity Platform
+  (chosen over Auth0 on 2026-12-28, because Auth0 signs a HIPAA agreement only
+  on Enterprise plans while Identity Platform is under the existing Google
+  Cloud BAA). Identity Platform stores the passwords; the app keeps its own
+  session and its link from email to account.
+- "Forgot password?" on the sign-in screen now emails a reset link. The answer
+  is the same whether or not the email has an account.
+- New accounts get a verify-your-email message.
+- Existing accounts move over by themselves at their next sign-in or reset
+  request, so nobody has to re-register.
+- Deleting your account also deletes its Identity Platform record.
+- Off until set up: `scripts/enable-identity.sh`, two console clicks, then a
+  redeploy (see `docs/deploy.md`). Without it, passwords stay in the app's
+  database as before, and the one-time reset links from #11 keep working
+  either way.
 
 ## 2026-12-28
 

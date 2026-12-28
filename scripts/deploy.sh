@@ -93,6 +93,18 @@ else
   ACCESS="--invoker-iam-check"
 fi
 
+SECRETS="DATABASE_URL=DATABASE_URL:latest,FIELD_ENCRYPTION_KEY=FIELD_ENCRYPTION_KEY:latest,SESSION_SECRET=SESSION_SECRET:latest"
+# Google Cloud Identity Platform sign-in, once scripts/enable-identity.sh has
+# stored its API key. Without it, passwords stay in the app's own database.
+if gcloud secrets versions access latest --secret=IDENTITY_PLATFORM_API_KEY \
+  --project="$PROJECT_ID" >/dev/null 2>&1; then
+  echo "▸ Sign-in: Google Cloud Identity Platform"
+  SECRETS="$SECRETS,IDENTITY_PLATFORM_API_KEY=IDENTITY_PLATFORM_API_KEY:latest"
+  ENV="$ENV,IDENTITY_PROJECT_ID=$PROJECT_ID"
+else
+  echo "▸ Sign-in: built-in passwords (run scripts/enable-identity.sh to switch)"
+fi
+
 gcloud run deploy "$SERVICE" \
   --source . \
   --project="$PROJECT_ID" \
@@ -100,7 +112,7 @@ gcloud run deploy "$SERVICE" \
   $ACCESS \
   --network="$NETWORK" --subnet="$SUBNET" --vpc-egress=private-ranges-only \
   --set-env-vars="$ENV" \
-  --set-secrets="DATABASE_URL=DATABASE_URL:latest,FIELD_ENCRYPTION_KEY=FIELD_ENCRYPTION_KEY:latest,SESSION_SECRET=SESSION_SECRET:latest" \
+  --set-secrets="$SECRETS" \
   --quiet
 
 URL="$(existing_url)"

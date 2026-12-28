@@ -1,3 +1,4 @@
+import { idpUid } from '../lib/identity-platform.js';
 import { asyncHandler } from '../lib/async-handler.js';
 import { clearSessionCookie } from '../middleware/auth.js';
 
@@ -63,8 +64,16 @@ export const deleteData = asyncHandler(async (req, res) => {
  */
 export const deleteAccount = asyncHandler(async (req, res) => {
   await purgePallorBlobs(req);
+  const login = await req.app.locals.repo.getPasswordLoginForUser(req.authUserId);
   const deleted = await repo(req).deleteAllData();
   await req.app.locals.repo.deleteUser(req.authUserId);
+  // The sign-in record in Identity Platform goes too (the email lives there).
+  const uid = idpUid(login?.passwordHash);
+  if (uid && req.app.locals.identity) {
+    await req.app.locals.identity.deleteAccount(uid).catch((err) => {
+      console.error('[identity] account delete failed:', err.code || 'error');
+    });
+  }
   clearSessionCookie(res);
   res.json({ data: { deleted, accountDeleted: true } });
 });

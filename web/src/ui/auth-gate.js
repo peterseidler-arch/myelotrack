@@ -21,10 +21,14 @@ export function errorText(e, fallback) {
  * account, with an email + password or with a passkey (WebAuthn). Shown only
  * when the server requires auth and there's no active session.
  *
- * @param {{ hasCredentials: boolean, signupOpen?: boolean }} state
+ * @param {{ hasCredentials: boolean, signupOpen?: boolean, resetByEmail?: boolean }} state
  * @returns {Promise<void>}
  */
-export function showAuthGate({ hasCredentials, signupOpen = true }) {
+export function showAuthGate({
+  hasCredentials,
+  signupOpen = true,
+  resetByEmail = false,
+}) {
   return new Promise((resolve) => {
     // "signin" or "signup". Start on sign-up only for a server with no accounts.
     let mode = hasCredentials || !signupOpen ? 'signin' : 'signup';
@@ -169,9 +173,30 @@ export function showAuthGate({ hasCredentials, signupOpen = true }) {
       }
     });
 
-    forgotBtn.addEventListener('click', () => {
-      forgotHelp.hidden = !forgotHelp.hidden;
-      forgotBtn.setAttribute('aria-expanded', String(!forgotHelp.hidden));
+    forgotBtn.addEventListener('click', async () => {
+      if (!resetByEmail) {
+        forgotHelp.hidden = !forgotHelp.hidden;
+        forgotBtn.setAttribute('aria-expanded', String(!forgotHelp.hidden));
+        return;
+      }
+      // Identity Platform: email a reset link to the address typed above.
+      const addr = email.value.trim();
+      err.textContent = '';
+      if (!addr) {
+        err.textContent = 'Enter your email above, then tap “Forgot password?” again.';
+        email.focus();
+        return;
+      }
+      forgotBtn.disabled = true;
+      try {
+        await api.passwordForgot(addr);
+        forgotHelp.textContent = `If ${addr} has an account, a reset link is on its way. Check your inbox, choose a new password, then sign in here.`;
+        forgotHelp.hidden = false;
+      } catch (e) {
+        err.textContent = errorText(e, 'Couldn’t send the email. Please try again.');
+      } finally {
+        forgotBtn.disabled = false;
+      }
     });
 
     switchBtn.addEventListener('click', () => {

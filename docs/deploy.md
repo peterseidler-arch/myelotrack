@@ -145,6 +145,39 @@ credentials to the origin).
 
 ---
 
+## Switch sign-in to Google Cloud Identity Platform (recommended)
+
+Identity Platform holds the passwords and sends password-reset and
+email-verification emails, so "Forgot password?" on the sign-in screen works
+without anyone running a script. It is a Google Cloud service covered by the
+Google Cloud BAA. Passkeys keep working as before.
+
+1. In Cloud Shell, from the repo:
+
+   ```bash
+   git pull
+   PROJECT_ID=<your-project> bash scripts/enable-identity.sh
+   ```
+
+   This enables the APIs, creates an API key that only works for Identity
+   Platform, stores it in Secret Manager as `IDENTITY_PLATFORM_API_KEY`, and
+   gives the Cloud Run service account `roles/identitytoolkit.admin` (to delete
+   accounts and move existing logins over).
+
+2. In the console (the script prints the link): enable Identity Platform, then
+   Providers → Add a provider → **Email / Password** → Enable → Save.
+3. Redeploy: `PROJECT_ID=<your-project> bash scripts/deploy.sh`. It finds the
+   key and switches sign-in over.
+
+Existing accounts move over by themselves. Signing in with the current
+password, or asking for a reset email, creates the Identity Platform account.
+Locked out? Type your email on the sign-in screen and tap **Forgot password?**.
+
+To customize the emails (sender name, wording), go to Identity Platform →
+Settings → Templates in the console. Reset links come back to the app's URL.
+
+---
+
 ## Turn on "Ask your results" (optional)
 
 Ask answers questions on the Labs screen using Claude through Vertex AI in
