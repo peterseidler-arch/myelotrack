@@ -35,9 +35,12 @@ refer to the original `peter-seidler/myelotrack` repository; everything from
 - Sign-in moves to Google Identity Platform (decided 2026-12-28), instead of
   Auth0, because it is covered by the existing Google Cloud BAA. It will send
   password reset and verification emails.
-- Password reset with one-time links (PR #11, open) is the stopgap until then.
 
 ## 2026-12-28
+
+- **Password reset with one-time links** (#11): the app can't send email yet,
+  so `scripts/reset-link.sh` in Cloud Shell prints a one-time link that lets
+  the account holder choose a new password. Steps in `docs/deploy.md`.
 
 - **Import panel Result Trends tables** (#9): MyChart's basic metabolic panel
   date-range table now imports, plus sodium, potassium, chloride, CO2, anion
