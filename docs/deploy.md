@@ -117,6 +117,25 @@ gcloud run services update myelotrack --region=us-east1 --update-env-vars=ALLOW_
 To let someone else in later (a reviewer, say), flip it back to `true`, have
 them sign up, and close it again.
 
+### Reset a forgotten password
+
+The app doesn't send email, so whoever runs the server issues a one-time link
+from Cloud Shell, in the repo folder:
+
+```bash
+PROJECT_ID=<your-project> bash scripts/reset-link.sh you@example.com
+```
+
+Open the printed link within 30 minutes, set a new password, and you're signed
+in to the same account with its data intact. The link works once, and it works
+with sign-up closed. Treat it like a password until it's used: anyone who opens
+it can take the account. It is signed with `SESSION_SECRET`, so only someone
+who can read that secret can make one. Set `DOMAIN` if you use a custom domain.
+
+If it says no account signs in with that email, the account was made with a
+passkey only or doesn't exist. A reset doesn't sign out devices that are already
+signed in; those sessions end after 14 days.
+
 ### Domain + TLS
 
 Map your domain in Cloud Run (`gcloud run domain-mappings create`) or front it

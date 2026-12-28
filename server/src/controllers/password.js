@@ -8,6 +8,7 @@ import {
   normalizeEmail,
   passwordProblem,
 } from '../lib/password.js';
+import { verifyResetToken } from '../lib/reset-token.js';
 import { setSessionCookie, readSessionToken } from '../middleware/auth.js';
 
 /**
@@ -20,6 +21,13 @@ const repo = (req) => req.app.locals.repo;
 const limiter = (req) => req.app.locals.loginLimiter;
 
 const SIGNIN_FAILED = 'Email or password is incorrect';
+
+const resetLinkInvalid = () =>
+  httpError(
+    400,
+    'reset_link_invalid',
+    'this reset link has expired or was already used; get a new one',
+  );
 
 function readCredentials(body) {
   const email = normalizeEmail(body?.email);
@@ -83,6 +91,30 @@ export const login = asyncHandler(async (req, res) => {
 
   limiter(req).clear(`email:${email}`);
   setSessionCookie(res, issueSession(login.userId, config.auth.sessionSecret));
+  res.json({ data: { verified: true } });
+});
+
+/**
+ * POST /api/v1/auth/password/reset — set a new password with a one-time link
+ * from the server's operator (scripts/reset-link.sh), and sign in.
+ */
+export const reset = asyncHandler(async (req, res) => {
+  const link = verifyResetToken(req.body?.token, config.auth.sessionSecret);
+  if (!link) throw resetLinkInvalid();
+  const { email, issuedAt } = link;
+  const problem = passwordProblem(req.body?.newPassword);
+  if (problem) throw badRequest(problem);
+
+  // Only a holder of a genuine link gets this far, so naming the email is safe.
+  if (!(await repo(req).getPasswordLogin(email))) {
+    throw httpError(404, 'no_account', `no account signs in with ${email}`);
+  }
+  const passwordHash = await hashPassword(req.body.newPassword);
+  const userId = await repo(req).resetPassword(email, { passwordHash, issuedAt });
+  if (!userId) throw resetLinkInvalid();
+
+  limiter(req).clear(`email:${email}`);
+  setSessionCookie(res, issueSession(userId, config.auth.sessionSecret));
   res.json({ data: { verified: true } });
 });
 

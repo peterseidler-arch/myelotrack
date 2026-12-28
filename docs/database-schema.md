@@ -86,7 +86,7 @@ is unique across accounts. Only an scrypt hash is stored
 | `email`         | text UNIQUE | normalized                     |
 | `password_hash` | text        | scrypt, parameters in the hash |
 | `created_at`    | timestamptz |                                |
-| `updated_at`    | timestamptz |                                |
+| `updated_at`    | timestamptz | older reset links are void     |
 
 ### `auth_challenges`
 

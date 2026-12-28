@@ -13,6 +13,8 @@ import { openSettingsSheet } from './ui/settings.js';
 import { SOURCES } from './data/sources.js';
 import { api } from './api/client.js';
 import { showAuthGate } from './ui/auth-gate.js';
+import { showPasswordReset } from './ui/password-reset.js';
+import { readResetLink, takeResetLink } from './lib/reset-link.js';
 import { loadSavedProfile, needsOnboarding, showOnboarding } from './ui/onboarding.js';
 
 /** If we just returned from a care-team OAuth redirect, acknowledge + clean up. */
@@ -52,6 +54,13 @@ async function main() {
   // it, then replace the seed with live data. On any failure, keep the
   // already-loaded seed so the app still works offline.
   if (USE_API) {
+    // A reset link pasted into a tab that already has the app open only changes
+    // the fragment, so reload to show the reset screen.
+    window.addEventListener('hashchange', () => {
+      if (readResetLink(window.location.hash)) window.location.reload();
+    });
+    const resetLink = takeResetLink();
+    if (resetLink) await showPasswordReset(resetLink);
     try {
       const auth = await api.authMe();
       if (auth.required && !auth.authenticated) {

@@ -910,6 +910,14 @@ svg.spark {
 .auth-switch[disabled] {
   opacity: 0.45;
 }
+.auth-switch[hidden],
+.auth-help[hidden] {
+  display: none;
+}
+.auth-gate .auth-help {
+  font-size: 14px;
+  margin: 4px 0 8px;
+}
 /* Sign-in section in Settings */
 .account-form {
   display: flex;

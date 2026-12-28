@@ -2,10 +2,10 @@ import { startRegistration, startAuthentication } from '@simplewebauthn/browser'
 import { el } from '../lib/dom.js';
 import { api } from '../api/client.js';
 
-const PASSWORD_MIN = 12;
+export const PASSWORD_MIN = 12;
 
 /** A short, safe message for a failed sign-in attempt. */
-function errorText(e, fallback) {
+export function errorText(e, fallback) {
   if (e?.name === 'NotAllowedError') return 'Passkey prompt was dismissed. Try again.';
   if (e?.status === 429) return 'Too many attempts. Wait a few minutes and try again.';
   if (e?.status === 403) return 'New accounts aren’t open. Sign in instead.';
@@ -57,6 +57,16 @@ export function showAuthGate({ hasCredentials, signupOpen = true }) {
     ]);
 
     const passkeyBtn = el('button', { class: 'btn ghost', type: 'button' });
+    const forgotBtn = el(
+      'button',
+      { class: 'auth-switch', type: 'button', 'aria-expanded': 'false' },
+      'Forgot password?',
+    );
+    const forgotHelp = el(
+      'p',
+      { class: 'auth-help', hidden: '' },
+      'If you saved a passkey, you can sign in with that instead. Otherwise, ask whoever runs this MyeloTrack server for a password reset link and open it here.',
+    );
     const switchBtn = el('button', { class: 'auth-switch', type: 'button' });
 
     const sub = el('p', {});
@@ -72,6 +82,8 @@ export function showAuthGate({ hasCredentials, signupOpen = true }) {
       el('div', { class: 'auth-or' }, 'or'),
       passkeyBtn,
       err,
+      forgotBtn,
+      forgotHelp,
       signupOpen ? switchBtn : null,
     ]);
     const overlay = el('div', { class: 'auth-gate' }, [panel]);
@@ -92,6 +104,9 @@ export function showAuthGate({ hasCredentials, signupOpen = true }) {
       switchBtn.textContent = signup
         ? 'Already have an account? Sign in'
         : 'New here? Create an account';
+      forgotBtn.hidden = signup;
+      forgotHelp.hidden = true;
+      forgotBtn.setAttribute('aria-expanded', 'false');
       err.textContent = '';
     };
 
@@ -152,6 +167,11 @@ export function showAuthGate({ hasCredentials, signupOpen = true }) {
         err.textContent = errorText(e, 'That didn’t work. Please try again.');
         busy(false);
       }
+    });
+
+    forgotBtn.addEventListener('click', () => {
+      forgotHelp.hidden = !forgotHelp.hidden;
+      forgotBtn.setAttribute('aria-expanded', String(!forgotHelp.hidden));
     });
 
     switchBtn.addEventListener('click', () => {
