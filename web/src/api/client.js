@@ -21,10 +21,10 @@ async function request(path, options = {}) {
     const err = new Error(`${options.method || 'GET'} ${path} → ${res.status}`);
     err.status = res.status;
     // The server's human-readable reason, when it sent one (shown on auth forms).
-    err.serverMessage = await res
-      .json()
-      .then((b) => b?.message || '')
-      .catch(() => '');
+    const body = await res.json().catch(() => null);
+    err.serverMessage = body?.message || '';
+    // Machine-readable reason (e.g. "ask_not_configured"), when sent.
+    err.code = typeof body?.error === 'string' ? body.error : '';
     throw err;
   }
   if (res.status === 204) return null;
@@ -39,6 +39,9 @@ export const api = {
   getSymptoms: () => request('/api/v1/symptoms'),
   getPallor: () => request('/api/v1/pallor'),
   getIntegrationsStatus: () => request('/api/v1/integrations/status'),
+  getAskStatus: () => request('/api/v1/ask/status'),
+  ask: (question) =>
+    request('/api/v1/ask', { method: 'POST', body: JSON.stringify({ question }) }),
 
   // Writes
   createSymptom: (body) =>

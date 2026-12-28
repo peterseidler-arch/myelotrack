@@ -7,6 +7,7 @@ import { labFlag, flagWord } from '../data/labs.js';
 import { ANALYTES, ANALYTE_GROUPS, analyteGroup, refText } from '../data/analytes.js';
 import { USE_API } from '../config.js';
 import { openLabImportSheet } from '../ui/lab-import.js';
+import { askCard } from '../ui/ask-box.js';
 
 const importButton = () =>
   el(
@@ -52,6 +53,26 @@ export function renderLabs(container) {
   if (!labs[activeAnalyte]) activeAnalyte = analyteKeys[0];
 
   container.append(importButton());
+
+  // Ask your results (hidden unless the server has Ask switched on).
+  const ask = askCard({
+    rerender: () => renderLabs(container),
+    openLab: (key, day) => {
+      if (!labs[key]) return;
+      activeAnalyte = key;
+      activeRange = 'all';
+      showAll = false;
+      const hit = labs[key].series.find(
+        (p) => new Date(p.collectedAt).toISOString().slice(0, 10) === day,
+      );
+      selectedAt = hit ? hit.collectedAt : null;
+      renderLabs(container);
+      container
+        .querySelector('.lab-chart')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    },
+  });
+  if (ask) container.append(ask);
 
   // --- Group switcher, then the analytes in that group ---
   const group = analyteGroup(activeAnalyte);

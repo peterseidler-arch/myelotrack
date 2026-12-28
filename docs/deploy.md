@@ -145,6 +145,48 @@ credentials to the origin).
 
 ---
 
+## Turn on "Ask your results" (optional)
+
+Ask answers questions on the Labs screen using Claude through Vertex AI in
+this same Google Cloud project. It is off until you switch it on.
+
+1. In Cloud Shell, from the repo:
+
+   ```bash
+   git pull
+   PROJECT_ID=<your-project> bash scripts/enable-ask.sh
+   ```
+
+   This enables the Vertex AI API and gives the Cloud Run service account
+   `roles/aiplatform.user`.
+
+2. In the console, open Vertex AI → Model Garden (the script prints the link),
+   search for Claude, and enable **Claude Opus 5.6** and **Claude Opus 4.8**
+   (the second is used only when the first declines a question).
+3. Redeploy with Ask on:
+
+   ```bash
+   PROJECT_ID=<your-project> ASK_ENABLED=true bash scripts/deploy.sh
+   ```
+
+   Later deploys keep it on. To switch it off, deploy with `ASK_ENABLED=false`.
+
+Settings (env vars, all optional): `VERTEX_REGION` (default `global`),
+`ASK_MODEL` (default `claude-opus-5-6`), `ASK_FALLBACK_MODEL` (default
+`claude-opus-4-8`; empty turns it off), `ASK_HOURLY_LIMIT` (default 30 per
+person).
+
+To try it locally against Vertex: `gcloud auth application-default login`, then
+run the API with `ASK_ENABLED=true VERTEX_PROJECT_ID=<your-project>`.
+
+What it sends: the signed-in person's lab results and active medications,
+numbered, plus the question. No symptoms, notes, photos, names or contact
+details. Nothing is stored or logged. Usage is billed to the Google Cloud
+project at Vertex AI's Claude prices. Keep the hosted app on sample data until
+the Google Cloud BAA is accepted.
+
+---
+
 ## Turn on auto-deploy (optional)
 
 Once the service exists and the first manual deploy has set its config:

@@ -8,6 +8,8 @@ import { apiRouter } from './routes/index.js';
 import { config } from './config/index.js';
 import { createStorage } from './storage/index.js';
 import { createAttemptLimiter } from './lib/rate-limit.js';
+import { createVertexAsker } from './lib/ask/vertex.js';
+import { createAskLimiter } from './controllers/ask.js';
 
 /**
  * Build the Express app around a repository. Kept as a factory (no side
@@ -26,6 +28,11 @@ export function createApp(repo, deps = {}) {
   app.locals.repo = repo;
   // Failed password sign-ins, per IP and per email (see lib/rate-limit.js).
   app.locals.loginLimiter = deps.loginLimiter ?? createAttemptLimiter();
+  // "Ask your data" (Claude on Vertex AI). Null when switched off, and the
+  // route then answers 503. Tests inject a fake asker.
+  app.locals.asker = deps.asker !== undefined ? deps.asker : defaultAsker();
+  app.locals.askLimiter =
+    deps.askLimiter ?? createAskLimiter({ limit: config.ask.hourlyLimit });
   // Image storage is optional: only available once an encryption key is set.
   // Without it, image uploads are rejected but the rest of the API works.
   app.locals.storage =
@@ -58,4 +65,10 @@ export function createApp(repo, deps = {}) {
   app.use(notFound);
   app.use(errorHandler);
   return app;
+}
+
+function defaultAsker() {
+  const { enabled, projectId, region, model, fallbackModel } = config.ask;
+  if (!enabled || !projectId) return null;
+  return createVertexAsker({ projectId, region, model, fallbackModel });
 }

@@ -57,6 +57,19 @@ export const config = {
   },
   // Passkey (WebAuthn) auth. Off by default so local dev on sample data keeps
   // working. Production refuses to start without it (see assertSafeToServe).
+  // "Ask your data": Claude through Google Vertex AI (see lib/ask/vertex.js).
+  // Off unless ASK_ENABLED=true and a Vertex project is set. Requests run in
+  // this Google Cloud project under its BAA; auth is the service account.
+  ask: {
+    enabled: process.env.ASK_ENABLED === 'true',
+    projectId: process.env.VERTEX_PROJECT_ID || process.env.GOOGLE_CLOUD_PROJECT || '',
+    region: process.env.VERTEX_REGION || 'global',
+    model: process.env.ASK_MODEL || 'claude-opus-5-6',
+    // Tried once when the main model declines. Empty string turns it off.
+    fallbackModel: process.env.ASK_FALLBACK_MODEL ?? 'claude-opus-4-8',
+    // Questions per signed-in user per hour.
+    hourlyLimit: Number(process.env.ASK_HOURLY_LIMIT) || 30,
+  },
   auth: {
     required: process.env.AUTH_REQUIRED === 'true',
     rpId: process.env.RP_ID || 'localhost',
