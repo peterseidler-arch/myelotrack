@@ -120,6 +120,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     }),
+  passwordForgot: (email) =>
+    request('/api/v1/auth/password/forgot', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
   passwordReset: (token, newPassword) =>
     request('/api/v1/auth/password/reset', {
       method: 'POST',

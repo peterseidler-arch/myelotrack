@@ -88,6 +88,7 @@ GET    /api/v1/auth/me                 # signed in? any accounts? sign-up open?
 POST   /api/v1/auth/password/signup    # new account: email + password
 POST   /api/v1/auth/password/login     # sign in: email + password
 POST   /api/v1/auth/password/reset     # set a new password with a one-time reset link
+POST   /api/v1/auth/password/forgot    # email a reset link (Identity Platform)
 PUT    /api/v1/auth/password           # signed in: add/change email + password
 GET    /api/v1/auth/{registration,authentication}/options  # passkey ceremonies
 POST   /api/v1/auth/{registration,authentication}/verify

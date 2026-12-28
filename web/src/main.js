@@ -67,6 +67,7 @@ async function main() {
         await showAuthGate({
           hasCredentials: auth.hasCredentials,
           signupOpen: auth.signupOpen,
+          resetByEmail: auth.resetByEmail,
         });
       }
       await store.hydrate();

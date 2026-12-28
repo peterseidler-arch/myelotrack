@@ -63,6 +63,8 @@ export const me = asyncHandler(async (req, res) => {
       // Signed in: the email on the account's password login, if it has one.
       email,
       signupOpen: config.auth.allowSignup,
+      // Whether "Forgot password?" can email a reset link (Identity Platform).
+      resetByEmail: Boolean(req.app.locals.identity),
     },
   });
 });

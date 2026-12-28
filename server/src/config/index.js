@@ -55,8 +55,6 @@ export const config = {
     msk: fhirSource('MSK'),
     'capital-health': fhirSource('CAPITAL_HEALTH'),
   },
-  // Passkey (WebAuthn) auth. Off by default so local dev on sample data keeps
-  // working. Production refuses to start without it (see assertSafeToServe).
   // "Ask your data": Claude through Google Vertex AI (see lib/ask/vertex.js).
   // Off unless ASK_ENABLED=true and a Vertex project is set. Requests run in
   // this Google Cloud project under its BAA; auth is the service account.
@@ -70,6 +68,15 @@ export const config = {
     // Questions per signed-in user per hour.
     hourlyLimit: Number(process.env.ASK_HOURLY_LIMIT) || 30,
   },
+  // Google Cloud Identity Platform for email + password sign-in (see
+  // lib/identity-platform.js). On when an API key is set; otherwise passwords
+  // stay as scrypt hashes in our own database.
+  identity: {
+    apiKey: process.env.IDENTITY_PLATFORM_API_KEY || '',
+    projectId: process.env.IDENTITY_PROJECT_ID || process.env.GOOGLE_CLOUD_PROJECT || '',
+  },
+  // Passkey (WebAuthn) auth. Off by default so local dev on sample data keeps
+  // working. Production refuses to start without it (see assertSafeToServe).
   auth: {
     required: process.env.AUTH_REQUIRED === 'true',
     rpId: process.env.RP_ID || 'localhost',

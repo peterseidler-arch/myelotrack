@@ -25,6 +25,7 @@ export function apiRouter() {
   r.post('/auth/password/signup', password.signup);
   r.post('/auth/password/login', password.login);
   r.post('/auth/password/reset', password.reset);
+  r.post('/auth/password/forgot', password.forgot);
 
   // Everything below requires a session when AUTH_REQUIRED=true (no-op otherwise).
   r.use(requireAuth);
