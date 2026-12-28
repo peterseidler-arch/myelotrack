@@ -143,3 +143,16 @@ test('rejects bad input', async () => {
     assert.match(JSON.stringify(await res.json()), message);
   }
 });
+
+test('quest is its own source: same day as another lab, no clash', async () => {
+  const day = '2025-02-03';
+  assert.equal(
+    (await importLabs({ source: 'msk', results: [ldh(day, 210)] })).status,
+    201,
+  );
+  const res = await importLabs({ source: 'quest', results: [ldh(day, 220)] });
+  assert.equal(res.status, 201);
+  assert.equal((await res.json()).data.added, 1);
+  const sameDay = (await labsFor('ldh')).filter((l) => l.collectedAt.startsWith(day));
+  assert.deepEqual(sameDay.map((l) => l.source).sort(), ['msk', 'quest']);
+});

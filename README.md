@@ -95,8 +95,10 @@ is a data-source swap, not a rewrite. Full detail in
   BUN, urine albumin/creatinine), liver (AST, ALT), LDH and uric acid trends
   **aggregated across MSK and Capital Health**, every value tagged with its
   source institution and flagged against its own lab's range.
-- **Import from MyChart** — pick MyChart "Test Details" or "Result Trends" PDFs;
+- **Import labs** — pick MyChart "Test Details" or "Result Trends" PDFs;
   they're parsed on the device, reviewed, then saved (re-imports are no-ops).
+  The same screen takes a MyeloTrack lab history file (JSON) with years of
+  results from several labs, Quest included.
 - **Pallor** — conjunctiva eye-photo tracking with camera capture + fallback.
 - **Score** — subtype-aware risk scoring (DIPSS for myelofibrosis,
   IPSET-thrombosis for ET, PV risk) from the clinical profile and labs.

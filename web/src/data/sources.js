@@ -6,6 +6,7 @@
 export const SOURCES = {
   msk: { name: 'Memorial Sloan Kettering', color: 'var(--blue)' },
   'capital-health': { name: 'Capital Health', color: 'var(--green)' },
+  quest: { name: 'Quest Diagnostics', color: 'var(--teal)' },
   'apple-health': { name: 'Apple Health', color: 'var(--label-2)' },
   manual: { name: 'Entered manually', color: 'var(--purple)' },
 };

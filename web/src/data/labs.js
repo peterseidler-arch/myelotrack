@@ -7,7 +7,13 @@ import { rangeFlag } from './analytes.js';
  * This "one timeline, many sources" shape is the app's core differentiator.
  */
 export function buildLabs() {
-  const draw = (collectedAt, value, source) => ({ collectedAt, value, source });
+  // `sample` marks made-up draws; importing real results for a test drops them.
+  const draw = (collectedAt, value, source) => ({
+    collectedAt,
+    value,
+    source,
+    sample: true,
+  });
   return {
     hemoglobin: {
       label: 'Hemoglobin',

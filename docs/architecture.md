@@ -175,6 +175,20 @@ date-only Trends row never overwrites a draw already stored with its exact
 collection time. Components MyeloTrack doesn't track, and values printed in an
 unexpected unit, are skipped rather than guessed at.
 
+#### Lab history file (many draws at once)
+
+The same import sheet reads a MyeloTrack lab-history file
+(`web/src/lib/lab-history.js`): JSON with
+`"format": "myelotrack-labs"`, `"version": 1` and a `results` array of
+`{ day, source, analyte, value, unit?, refLow, refHigh, qualifier? }`, where
+`source` is `msk`, `capital-health` or `quest`. It goes through the same review
+step, endpoint and dedup key as a printout, in batches of 500, so it can overlap
+PDFs that are already imported. Rows with an unknown test, source, date or unit
+are skipped. Files with real results are PHI and never belong in this repo.
+
+In offline mode, importing real results for a test removes that test's sample
+draws, so the two never share a trend.
+
 #### Capital Health — Epic FHIR R4
 
 Capital Health also runs Epic, so it's the _same_ SMART-on-FHIR integration

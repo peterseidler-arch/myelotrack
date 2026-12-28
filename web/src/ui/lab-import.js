@@ -9,36 +9,52 @@ import { fmtDate } from '../lib/format.js';
 import { ANALYTES, analyteLabel, rangeFlag } from '../data/analytes.js';
 import { SOURCES } from '../data/sources.js';
 import { flagWord } from '../data/labs.js';
-import { mergeResults, dayKey } from '../lib/mychart/parse.js';
+import { dayKey } from '../lib/mychart/parse.js';
+import { parseLabHistory } from '../lib/lab-history.js';
+import { mergeIntoLabs, resultsBySource } from '../lib/lab-merge.js';
 
 const SOURCE_CHOICES = ['msk', 'capital-health'];
+const BATCH = 500; // the API's limit per import call
+const PREVIEW = 100; // rows shown before "Show all"
+
+const isHistoryFile = (file) =>
+  file.type === 'application/json' || /\.json$/i.test(file.name);
+
+/** Read one chosen file, on this device: a lab-history file or a MyChart PDF. */
+async function readFile(file) {
+  if (isHistoryFile(file)) {
+    return { file: file.name, ...parseLabHistory(await file.text()) };
+  }
+  const { readMyChartFile } = await import('../lib/mychart/read-file.js');
+  return readMyChartFile(file);
+}
 
 /**
- * Open the "Import from MyChart" sheet: pick MyChart PDF printouts, review
- * what was read, choose the care team, then save. PDFs are parsed on this
- * device; only the numbers are sent to the server.
+ * Open the "Import labs" sheet: pick MyChart PDF printouts or a MyeloTrack
+ * lab-history file, review what was read, choose the care team, then save.
+ * Files are parsed on this device; only the numbers are sent to the server.
  */
 export function openLabImportSheet() {
   openSheet((sheet) => {
     sheet.append(
-      el('h2', {}, 'Import from MyChart'),
+      el('h2', {}, 'Import labs'),
       el(
         'p',
         { class: 'lede' },
-        'Choose “Test Details” or “Result Trends” PDFs saved from MyChart. They’re read on this device — only the numbers are saved.',
+        'Choose “Test Details” or “Result Trends” PDFs saved from MyChart, or a MyeloTrack lab history file. They’re read on this device — only the numbers are saved.',
       ),
     );
 
     const input = el('input', {
       type: 'file',
-      accept: 'application/pdf,.pdf',
+      accept: 'application/pdf,.pdf,application/json,.json',
       multiple: '',
       style: 'display:none',
     });
     const pick = el(
       'button',
       { class: 'btn', onclick: () => input.click() },
-      'Choose PDFs',
+      'Choose files',
     );
     const review = el('div');
     sheet.append(input, pick, review);
@@ -47,13 +63,12 @@ export function openLabImportSheet() {
       const files = [...input.files];
       if (!files.length) return;
       pick.disabled = true;
-      pick.textContent = `Reading ${files.length} PDF${files.length > 1 ? 's' : ''}…`;
+      pick.textContent = `Reading ${files.length} file${files.length > 1 ? 's' : ''}…`;
       try {
-        const { readMyChartFile } = await import('../lib/mychart/read-file.js');
         const parsed = [];
         for (const f of files) {
           try {
-            parsed.push(await readMyChartFile(f));
+            parsed.push(await readFile(f));
           } catch {
             parsed.push({ file: f.name, kind: 'error', results: [], skipped: [] });
           }
@@ -62,7 +77,7 @@ export function openLabImportSheet() {
       } finally {
         pick.disabled = false;
         pick.className = 'btn secondary';
-        pick.textContent = 'Choose different PDFs';
+        pick.textContent = 'Choose different files';
         input.value = '';
       }
     });
@@ -72,7 +87,7 @@ export function openLabImportSheet() {
 /** Show what was read, the care-team choice, and the save button. */
 function renderReview(container, parsed) {
   container.replaceChildren();
-  const results = mergeResults(parsed.map((p) => p.results));
+  const hasResults = parsed.some((p) => p.results.length);
   const detected = parsed.map((p) => p.source).find(Boolean);
   let source = SOURCE_CHOICES.includes(detected) ? detected : 'msk';
 
@@ -81,9 +96,9 @@ function renderReview(container, parsed) {
   for (const p of parsed) {
     const status =
       p.kind === 'error'
-        ? 'Couldn’t read this PDF'
+        ? 'Couldn’t read this file'
         : p.kind === 'unknown'
-          ? 'Not a MyChart test printout'
+          ? 'Not a MyChart printout or lab history file'
           : `${p.results.length} tracked result${p.results.length === 1 ? '' : 's'}`;
     files.append(
       el('div', { class: 'row' }, [
@@ -96,7 +111,7 @@ function renderReview(container, parsed) {
   }
   container.append(files);
 
-  if (!results.length) {
+  if (!hasResults) {
     container.append(
       el(
         'p',
@@ -107,41 +122,60 @@ function renderReview(container, parsed) {
     return;
   }
 
-  // Care team the draws came from (Trends printouts don't name the lab).
-  container.append(el('div', { class: 'section-title' }, 'Care team'));
-  const seg = el('div', { class: 'seg' });
-  for (const key of SOURCE_CHOICES) {
-    seg.append(
-      el(
-        'button',
-        {
-          class: 'seg-btn' + (key === source ? ' active' : ''),
-          onclick: (e) => {
-            source = key;
-            seg.querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('active'));
-            e.currentTarget.classList.add('active');
-          },
-        },
-        SOURCES[key].name,
-      ),
-    );
-  }
-  container.append(seg);
-
-  // Results, newest first, grouped by day.
-  container.append(el('div', { class: 'section-title' }, `${results.length} results`));
-  const list = el('div', { class: 'card tight' });
-  let lastDay = '';
-  for (const r of results) {
-    const day = dayKey(r.collectedAt);
-    if (day !== lastDay) {
-      lastDay = day;
-      list.append(
+  // Care team the printouts came from (Trends printouts don't name the lab).
+  // A lab-history file already names one for every result.
+  const body = el('div');
+  if (parsed.some((p) => p.results.some((r) => !r.source))) {
+    container.append(el('div', { class: 'section-title' }, 'Care team'));
+    const seg = el('div', { class: 'seg' });
+    for (const key of SOURCE_CHOICES) {
+      seg.append(
         el(
-          'div',
-          { class: 'sub', style: 'padding:10px 0 2px;font-weight:600' },
-          fmtDate(r.collectedAt, { month: 'short', day: 'numeric', year: 'numeric' }),
+          'button',
+          {
+            class: 'seg-btn' + (key === source ? ' active' : ''),
+            onclick: (e) => {
+              source = key;
+              seg
+                .querySelectorAll('.seg-btn')
+                .forEach((b) => b.classList.remove('active'));
+              e.currentTarget.classList.add('active');
+              renderResults(body, parsed, source);
+            },
+          },
+          SOURCES[key].name,
         ),
+      );
+    }
+    container.append(seg);
+  }
+  container.append(body);
+  renderResults(body, parsed, source);
+}
+
+/** The merged results, newest first and grouped by day, with the save button. */
+function renderResults(container, parsed, pickedSource, showAll = false) {
+  container.replaceChildren();
+  const groups = resultsBySource(parsed, pickedSource);
+  const rows = groups
+    .flatMap(([source, results]) => results.map((r) => ({ ...r, source })))
+    .sort((a, b) => b.collectedAt - a.collectedAt);
+  const count = rows.length.toLocaleString();
+
+  container.append(el('div', { class: 'section-title' }, `${count} results`));
+  const list = el('div', { class: 'card tight' });
+  let lastHeading = '';
+  for (const r of showAll ? rows : rows.slice(0, PREVIEW)) {
+    const day = fmtDate(r.collectedAt, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+    const heading = groups.length > 1 ? `${day} · ${SOURCES[r.source].name}` : day;
+    if (heading !== lastHeading) {
+      lastHeading = heading;
+      list.append(
+        el('div', { class: 'sub', style: 'padding:10px 0 2px;font-weight:600' }, heading),
       );
     }
     const flag = rangeFlag(r.value, r.refLow, r.refHigh);
@@ -163,6 +197,18 @@ function renderReview(container, parsed) {
     );
   }
   container.append(list);
+  if (!showAll && rows.length > PREVIEW) {
+    container.append(
+      el(
+        'button',
+        {
+          class: 'btn small ghost',
+          onclick: () => renderResults(container, parsed, pickedSource, true),
+        },
+        `Show all ${count}`,
+      ),
+    );
+  }
 
   const skipped = parsed.flatMap((p) => p.skipped);
   if (skipped.length) {
@@ -182,77 +228,74 @@ function renderReview(container, parsed) {
       onclick: async () => {
         save.disabled = true;
         try {
-          await saveResults(results, source);
+          await saveResults(groups);
           closeSheet();
-        } catch {
-          toast('Import failed — nothing was saved');
+        } catch (err) {
+          toast(
+            err.partial
+              ? 'Import stopped partway. Save again to finish; nothing is duplicated'
+              : 'Import failed — nothing was saved',
+          );
           save.disabled = false;
         }
       },
     },
-    `Save ${results.length} results`,
+    `Save ${count} results`,
   );
   container.append(save);
 }
 
-/** Persist via the API (or, offline, into this session's store). */
-async function saveResults(results, source) {
+/**
+ * Persist via the API (or, offline, into this session's store).
+ * @param {[source: string, results: object[]][]} groups
+ */
+async function saveResults(groups) {
   if (USE_API) {
-    const payload = results.map((r) => ({
-      analyte: r.analyte,
-      value: r.value,
-      refLow: r.refLow,
-      refHigh: r.refHigh,
-      collectedAt: r.collectedAt.toISOString(),
-      day: dayKey(r.collectedAt),
-      dateOnly: r.dateOnly,
-      ...(r.qualifier ? { qualifier: r.qualifier } : {}),
-    }));
-    const { added, updated, unchanged } = await api.importLabs({
-      source,
-      results: payload,
-    });
-    const labs = labsToStore(await api.getLabs());
+    const total = { added: 0, updated: 0, unchanged: 0 };
+    let labs;
+    let saved = false;
+    try {
+      for (const [source, results] of groups) {
+        for (let i = 0; i < results.length; i += BATCH) {
+          const counts = await api.importLabs({
+            source,
+            results: results.slice(i, i + BATCH).map(toPayload),
+          });
+          for (const k of Object.keys(total)) total[k] += counts[k];
+          saved = true;
+        }
+      }
+      labs = labsToStore(await api.getLabs());
+    } catch (err) {
+      throw Object.assign(new Error('import failed', { cause: err }), {
+        partial: saved,
+      });
+    }
     store.commit((s) => {
       s.labs = labs;
     });
-    const parts = [`${added} added`];
-    if (updated) parts.push(`${updated} updated`);
-    if (unchanged) parts.push(`${unchanged} already saved`);
+    const parts = [`${total.added} added`];
+    if (total.updated) parts.push(`${total.updated} updated`);
+    if (total.unchanged) parts.push(`${total.unchanged} already saved`);
     toast(parts.join(' · '));
     return;
   }
 
   // Offline mode: merge into the in-memory labs (gone on refresh).
   store.commit((s) => {
-    for (const r of results) {
-      const meta = ANALYTES[r.analyte];
-      const group = (s.labs[r.analyte] ||= {
-        label: meta.label,
-        unit: meta.unit,
-        refLow: meta.refLow,
-        refHigh: meta.refHigh,
-        loinc: meta.loinc,
-        series: [],
-      });
-      const day = dayKey(r.collectedAt);
-      group.series = group.series.filter(
-        (p) => !(p.source === source && dayKey(p.collectedAt) === day),
-      );
-      group.series.push({
-        collectedAt: r.collectedAt,
-        value: r.value,
-        source,
-        refLow: r.refLow,
-        refHigh: r.refHigh,
-      });
-      group.series.sort((a, b) => a.collectedAt - b.collectedAt);
-      const last = group.series[group.series.length - 1];
-      if (last.refLow != null || last.refHigh != null) {
-        group.refLow = last.refLow;
-        group.refHigh = last.refHigh;
-      }
-    }
+    for (const [source, results] of groups) mergeIntoLabs(s.labs, results, source);
   });
-  toast(`${results.length} results added for this session (offline mode)`);
+  const count = groups.reduce((n, [, results]) => n + results.length, 0);
+  toast(`${count} results added for this session (offline mode)`);
 }
+
+const toPayload = (r) => ({
+  analyte: r.analyte,
+  value: r.value,
+  refLow: r.refLow,
+  refHigh: r.refHigh,
+  collectedAt: r.collectedAt.toISOString(),
+  day: dayKey(r.collectedAt),
+  dateOnly: r.dateOnly,
+  ...(r.qualifier ? { qualifier: r.qualifier } : {}),
+});

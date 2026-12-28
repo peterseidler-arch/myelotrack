@@ -13,7 +13,7 @@ const importButton = () =>
   el(
     'button',
     { class: 'btn secondary', style: 'margin-bottom:14px', onclick: openLabImportSheet },
-    'Import from MyChart',
+    'Import labs',
   );
 
 // UI-only selection state; persists across re-renders.
@@ -44,7 +44,7 @@ export function renderLabs(container) {
       el(
         'div',
         { class: 'empty' },
-        'No lab results yet — import MyChart PDFs or connect a care team.',
+        'No lab results yet — import MyChart PDFs or a lab history file, or connect a care team.',
       ),
       importButton(),
     );
