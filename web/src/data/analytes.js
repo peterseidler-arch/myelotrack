@@ -25,6 +25,34 @@ export const ANALYTES = {
   },
   wbc: { label: 'WBC', unit: 'K/µL', refLow: 4.0, refHigh: 11.0, loinc: '6690-2' },
   anc: { label: 'ANC', unit: 'K/µL', refLow: 1.8, refHigh: 7.7, loinc: '751-8' },
+  lymphocytes: {
+    label: 'Lymphocytes (abs)',
+    unit: 'K/µL',
+    refLow: 1.0,
+    refHigh: 4.8,
+    loinc: '731-0',
+  },
+  monocytes: {
+    label: 'Monocytes (abs)',
+    unit: 'K/µL',
+    refLow: 0.2,
+    refHigh: 1.0,
+    loinc: '742-7',
+  },
+  eosinophils: {
+    label: 'Eosinophils (abs)',
+    unit: 'K/µL',
+    refLow: null,
+    refHigh: 0.5,
+    loinc: '711-2',
+  },
+  basophils: {
+    label: 'Basophils (abs)',
+    unit: 'K/µL',
+    refLow: null,
+    refHigh: 0.2,
+    loinc: '704-7',
+  },
   blasts: {
     label: 'Peripheral blasts',
     unit: '%',
@@ -81,6 +109,45 @@ export const ANALYTES = {
     refLow: 1.6,
     refHigh: 2.6,
     loinc: '19123-9',
+  },
+
+  // --- Electrolytes & chemistry ---
+  sodium: { label: 'Sodium', unit: 'mEq/L', refLow: 135, refHigh: 145, loinc: '2951-2' },
+  potassium: {
+    label: 'Potassium',
+    unit: 'mEq/L',
+    refLow: 3.5,
+    refHigh: 5.1,
+    loinc: '2823-3',
+  },
+  chloride: {
+    label: 'Chloride',
+    unit: 'mEq/L',
+    refLow: 98,
+    refHigh: 107,
+    loinc: '2075-0',
+  },
+  co2: {
+    label: 'CO2 (bicarbonate)',
+    unit: 'mEq/L',
+    refLow: 22,
+    refHigh: 29,
+    loinc: '2028-9',
+  },
+  anionGap: {
+    label: 'Anion gap',
+    unit: 'mEq/L',
+    refLow: 8,
+    refHigh: 16,
+    loinc: '33037-3',
+  },
+  glucose: { label: 'Glucose', unit: 'mg/dL', refLow: 70, refHigh: 140, loinc: '2345-7' },
+  calcium: {
+    label: 'Calcium',
+    unit: 'mg/dL',
+    refLow: 8.5,
+    refHigh: 10.5,
+    loinc: '17861-6',
   },
 
   // --- Liver ---

@@ -8,6 +8,8 @@ import { ANALYTES } from '../../data/analytes.js';
  *     component in a box: name, "Normal range: …", value, range-bar ticks.
  *   - "Result Trends" — one test's recent history: a Date / Value / Normal
  *     Range table.
+ *   - "Result Trends" for a whole panel over a date range: tables with a
+ *     "Component" column and one column per draw date, split across pages.
  *
  * Input is pdf.js text items flattened to `{ str, x, y }` in points, with `y`
  * measured top-down and accumulated across pages (see pdf-items.js), so the
@@ -23,6 +25,10 @@ const NAME_PATTERNS = [
   ['platelets', /^(platelet count|platelets?|plt)\b/i],
   ['wbc', /^(wbc|white blood cell|leukocytes?)\b(?!:)/i],
   ['anc', /^(abs(olute)?\.?\s*neut|anc\b)/i],
+  ['lymphocytes', /^abs(olute)?\.?\s*(total\s*)?lymph/i],
+  ['monocytes', /^abs(olute)?\.?\s*mono/i],
+  ['eosinophils', /^abs(olute)?\.?\s*eos/i],
+  ['basophils', /^abs(olute)?\.?\s*baso/i],
   ['blasts', /\bblasts?\b/i],
   ['rbc', /^(rbc|red blood cell( count)?|erythrocytes?)\b(?!:)/i],
   ['hematocrit', /^(hct|hematocrit)\b/i],
@@ -37,6 +43,13 @@ const NAME_PATTERNS = [
   ['alt', /alanine aminotransferase|^(alt|sgpt)\b/i],
   ['ldh', /^ldh\b|lactate dehydrogenase/i],
   ['uricAcid', /^uric acid\b/i],
+  ['sodium', /^sodium\b/i],
+  ['potassium', /^potassium\b/i],
+  ['chloride', /^chloride\b/i],
+  ['co2', /^carbon dioxide|^(total\s*)?co2\b|^bicarbonate\b/i],
+  ['anionGap', /^anion gap\b/i],
+  ['glucose', /^glucose\b/i],
+  ['calcium', /^calcium\b(?!.*ionized)/i],
   ['magnesium', /^magnesium\b/i],
   ['tryptase', /^tryptase\b/i],
 ];
@@ -51,6 +64,10 @@ const UNIT_ALIASES = {
   platelets: ['10*3/ul', '10^3/ul', 'x10e3/ul', 'k/ul', 'k/µl', 'thou/ul', '10*9/l'],
   wbc: ['10*3/ul', '10^3/ul', 'x10e3/ul', 'k/ul', 'k/µl', 'thou/ul', '10*9/l'],
   anc: ['10*3/ul', '10^3/ul', 'x10e3/ul', 'k/ul', 'k/µl', 'thou/ul', '10*9/l'],
+  lymphocytes: ['10*3/ul', '10^3/ul', 'x10e3/ul', 'k/ul', 'k/µl', 'thou/ul', '10*9/l'],
+  monocytes: ['10*3/ul', '10^3/ul', 'x10e3/ul', 'k/ul', 'k/µl', 'thou/ul', '10*9/l'],
+  eosinophils: ['10*3/ul', '10^3/ul', 'x10e3/ul', 'k/ul', 'k/µl', 'thou/ul', '10*9/l'],
+  basophils: ['10*3/ul', '10^3/ul', 'x10e3/ul', 'k/ul', 'k/µl', 'thou/ul', '10*9/l'],
   blasts: ['%'],
   rbc: ['10*6/ul', '10^6/ul', 'x10e6/ul', 'm/ul', 'm/µl', 'mil/ul', '10*12/l'],
   hematocrit: ['%'],
@@ -64,6 +81,13 @@ const UNIT_ALIASES = {
   creatinine: ['mg/dl'],
   bun: ['mg/dl'],
   uricAcid: ['mg/dl'],
+  sodium: ['meq/l', 'mmol/l'],
+  potassium: ['meq/l', 'mmol/l'],
+  chloride: ['meq/l', 'mmol/l'],
+  co2: ['meq/l', 'mmol/l'],
+  anionGap: ['meq/l', 'mmol/l'],
+  glucose: ['mg/dl'],
+  calcium: ['mg/dl'],
   egfr: ['ml/min/1.73m2', 'ml/min/1.73m²', 'ml/min/1.73'],
   uacr: ['mg/gcreat', 'mg/g', 'mg/gcr', 'mg/gcrt', 'ug/mgcreat', 'µg/mgcreat'],
   ast: ['u/l', 'iu/l'],
@@ -129,6 +153,8 @@ export function parseNumber(text) {
 export function parseRange(text) {
   const s = String(text)
     .replace(/^normal (range|value):\s*/i, '')
+    .replace(/^greater than\s*(?=>|≥)/i, '')
+    .replace(/^less than\s*(?=<|≤)/i, '')
     .trim();
   let m = /^(<=?|≤)\s*([\d.,]+)\s*(.*)$/.exec(s);
   if (m) return { refLow: null, refHigh: num(m[2]), unit: m[3].trim() };
@@ -148,6 +174,9 @@ export function parseRange(text) {
 
 /** "Normal range: …" or, on some printouts, "Normal value: …". */
 const RANGE_LABEL = /^normal (range|value):/i;
+
+/** A printed value with its unit in one item: "9 mEq/L", "<0.2 mg/dL". */
+const VALUE_UNIT_RE = /^([<>]=?)?\s*(-?[\d,]*\.?\d+)\s*(\S.*)?$/;
 
 const num = (s) => Number(String(s).replace(/,/g, ''));
 const unitKey = (u) => String(u).toLowerCase().replace(/\s+/g, '');
@@ -267,6 +296,84 @@ function parseDetails(items) {
   return { results, skipped };
 }
 
+/** Lines that continue a component's range or unit rather than name a new one. */
+const CONTINUATION_RE = /^(than\b|[\d.,<>=≤≥\s-]+$|\S*\/|.*\s\S*\/\S*$|m2$|%$)/i;
+
+/**
+ * Parse a panel "Result Trends" printout: one or more tables, each with a
+ * "Component" header row followed by draw dates, then one row per component
+ * (name, "Normal Range: …" possibly wrapped, and a value cell per date such
+ * as "9 mEq/L"). Empty cells are simply absent.
+ */
+function parseTable(items) {
+  const results = [];
+  const skipped = new Set();
+  const headers = items.filter((i) => i.str.trim() === 'Component').sort(byPosition);
+
+  headers.forEach((header, h) => {
+    const top = header.y;
+    const bottom = headers[h + 1]?.y ?? Infinity;
+    const inTable = items.filter((i) => i.y > top + 2 && i.y < bottom - 2);
+    const columns = items
+      .filter((i) => Math.abs(i.y - top) < 3 && i.x > header.x + 20)
+      .map((i) => ({ x: i.x, when: parseMyChartDate(i.str) }))
+      .filter((c) => c.when);
+    if (!columns.length) return;
+    const firstColX = Math.min(...columns.map((c) => c.x));
+
+    // Left column: group lines into rows. A row is its name line(s), then an
+    // optional range that may wrap onto unit-only lines.
+    const left = inTable.filter((i) => Math.abs(i.x - header.x) < 6).sort(byPosition);
+    const rows = [];
+    let row = null;
+    for (const line of left) {
+      const text = line.str.trim();
+      if (RANGE_LABEL.test(text)) {
+        if (row) row.range.push(text);
+      } else if (row && row.range.length && CONTINUATION_RE.test(text)) {
+        row.range.push(text);
+      } else if (row && !row.range.length && /^\(|^total$/i.test(text)) {
+        row.name.push(text); // "Blood Urea Nitrogen" / "(BUN)"
+      } else {
+        row = { y: line.y, name: [text], range: [] };
+        rows.push(row);
+      }
+    }
+
+    rows.forEach((r, k) => {
+      const name = r.name.join(' ');
+      const analyte = matchAnalyte(name);
+      const rowTop = r.y - 6;
+      const rowEnd = (rows[k + 1]?.y ?? bottom) - 6;
+      const cells = inTable
+        .filter((i) => i.y >= rowTop && i.y < rowEnd && i.x > firstColX - 30)
+        .map((i) => ({ item: i, m: VALUE_UNIT_RE.exec(i.str.trim()) }))
+        .filter((c) => c.m);
+      if (!cells.length) return;
+      if (!analyte) {
+        skipped.add(`${name}: not a tracked test`);
+        return;
+      }
+      const range = parseRange(r.range.join(' '));
+      for (const { item, m } of cells) {
+        const col = columns.reduce((best, c) =>
+          Math.abs(c.x - item.x) < Math.abs(best.x - item.x) ? c : best,
+        );
+        const { result, skip } = buildResult({
+          name,
+          valueText: `${m[1] || ''}${m[2]}`,
+          range,
+          unit: m[3]?.trim() || range?.unit,
+          when: col.when,
+        });
+        if (result) results.push(result);
+        else skipped.add(skip);
+      }
+    });
+  });
+  return { results, skipped: [...skipped] };
+}
+
 /** Parse a "Result Trends" printout (one test, a table of recent draws). */
 function parseTrends(items) {
   const results = [];
@@ -328,7 +435,7 @@ function parseTrends(items) {
  *
  * @param {{ str: string, x: number, y: number }[]} items
  * @returns {{
- *   kind: 'details'|'trends'|'unknown',
+ *   kind: 'details'|'trends'|'table'|'unknown',
  *   title: string,
  *   source: string|null,
  *   results: object[],
@@ -337,13 +444,21 @@ function parseTrends(items) {
  */
 export function parseMyChartItems(items) {
   const clean = items.filter((i) => i.str && i.str.trim());
-  const isTrends = clean.some((i) => i.str.trim() === 'Result Trends');
+  const isTable = clean.some((i) => i.str.trim() === 'Component');
+  const isTrends = !isTable && clean.some((i) => i.str.trim() === 'Result Trends');
   const isDetails =
+    !isTable &&
     !isTrends &&
     clean.some(
       (i) => RANGE_LABEL.test(i.str.trim()) || /^Collected on /i.test(i.str.trim()),
     );
-  const kind = isTrends ? 'trends' : isDetails ? 'details' : 'unknown';
+  const kind = isTable
+    ? 'table'
+    : isTrends
+      ? 'trends'
+      : isDetails
+        ? 'details'
+        : 'unknown';
 
   // Title: the test name for a trend; else the first heading under the banner.
   const sorted = [...clean].sort(byPosition);
@@ -355,11 +470,13 @@ export function parseMyChartItems(items) {
     )?.trim() || '';
 
   const parsed =
-    kind === 'details'
-      ? parseDetails(clean)
-      : kind === 'trends'
-        ? parseTrends(clean)
-        : { results: [], skipped: [] };
+    kind === 'table'
+      ? parseTable(clean)
+      : kind === 'details'
+        ? parseDetails(clean)
+        : kind === 'trends'
+          ? parseTrends(clean)
+          : { results: [], skipped: [] };
 
   return { kind, title, source: detectSource(clean), ...parsed };
 }
