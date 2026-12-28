@@ -1280,3 +1280,117 @@ svg.lab-chart .cursor {
   font-weight: 600;
   color: var(--blue);
 }
+
+/* --- Ask your results (Labs) --- */
+.ask-card {
+  display: block;
+}
+.ask-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+.ask-input {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  font: inherit;
+  font-size: 15px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--separator-op);
+  background: var(--bg);
+  color: var(--label);
+}
+.ask-row .btn {
+  width: auto;
+  padding: 10px 16px;
+  margin: 0;
+}
+.ask-suggest {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  margin-top: 10px;
+  scrollbar-width: none;
+}
+.ask-suggest .chip {
+  background: var(--bg);
+  font-size: 13px;
+  font-weight: 500;
+}
+.ask-output:empty {
+  display: none;
+}
+.ask-output {
+  margin-top: 12px;
+}
+.ask-q {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--label-2);
+  margin-bottom: 6px;
+}
+.ask-answer {
+  font-size: 15px;
+  line-height: 1.45;
+  white-space: pre-line;
+}
+.ask-thinking,
+.ask-error {
+  font-size: 14px;
+  color: var(--label-2);
+}
+.ask-error {
+  color: var(--red);
+}
+.ask-cites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  align-items: center;
+}
+.ask-cites-title {
+  width: 100%;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--label-2);
+}
+.ask-cite {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 10px;
+  border-radius: 100px;
+  border: 1px solid var(--separator-op);
+  background: var(--bg-elev);
+  color: var(--label);
+  cursor: pointer;
+}
+.ask-cite.med {
+  cursor: default;
+  background: var(--bg);
+}
+.ask-cite .sw {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.ask-note {
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--label-2);
+}
+.ask-card .section-title {
+  margin: 0 0 10px;
+  padding: 0;
+}
+.ask-suggest[hidden] {
+  display: none;
+}

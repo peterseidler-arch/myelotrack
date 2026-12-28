@@ -10,6 +10,8 @@
     "test": "node --test"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@anthropic-ai/vertex-sdk": "^1.2.3",
     "@simplewebauthn/server": "^13.3.2",
     "express": "^4.19.2",
     "multer": "^2.2.0",

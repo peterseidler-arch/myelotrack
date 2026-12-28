@@ -108,6 +108,8 @@ POST   /api/v1/reports                 # record an approved, sent report
 GET    /api/v1/labs?analyte=&source=   # aggregated results, filterable
 GET    /api/v1/labs/analytes           # distinct analytes seen
 POST   /api/v1/labs/import             # save results parsed from MyChart PDFs
+GET    /api/v1/ask/status              # whether Ask (Claude on Vertex AI) is on
+POST   /api/v1/ask                     # { question } → answer + cited results
 GET    /api/v1/pallor                  # photo entries (metadata + signed URLs)
 POST   /api/v1/pallor                  # upload a new photo (multipart → object store)
 GET    /api/v1/integrations/:source/connect   # begin SMART auth → { authorizeUrl }

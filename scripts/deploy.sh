@@ -18,7 +18,7 @@
 #
 # Usage:
 #   PROJECT_ID=<your-project> REGION=us-east1 [DOMAIN=app.example.com] \
-#     [ALLOW_SIGNUP=false] bash scripts/deploy.sh
+#     [ALLOW_SIGNUP=false] [ASK_ENABLED=true] bash scripts/deploy.sh
 set -euo pipefail
 
 PROJECT_ID="${PROJECT_ID:?set PROJECT_ID to your Google Cloud project id}"
@@ -30,6 +30,9 @@ DOMAIN="${DOMAIN:-}"
 # Set ALLOW_SIGNUP=false after you have created your account(s). Left unset,
 # a redeploy keeps the live service's current value (open on the first deploy).
 ALLOW_SIGNUP="${ALLOW_SIGNUP:-}"
+# "Ask your results" (Claude on Vertex AI). Run scripts/enable-ask.sh once,
+# then deploy with ASK_ENABLED=true. Left unset, a redeploy keeps the live value.
+ASK_ENABLED="${ASK_ENABLED:-}"
 
 existing_url() {
   gcloud run services describe "$SERVICE" \
@@ -50,24 +53,35 @@ else
   HOST="${URL#https://}"
 fi
 
-if [ -z "$ALLOW_SIGNUP" ]; then
-  ALLOW_SIGNUP="$(gcloud run services describe "$SERVICE" \
+# The live service's value for an env var ("" when unset or not deployed yet).
+current_env() {
+  gcloud run services describe "$SERVICE" \
     --project="$PROJECT_ID" --region="$REGION" \
     --format=json 2>/dev/null | python3 -c '
 import json, sys
 try:
     envs = json.load(sys.stdin)["spec"]["template"]["spec"]["containers"][0].get("env", [])
-    print(next((e.get("value", "") for e in envs if e["name"] == "ALLOW_SIGNUP"), ""))
+    print(next((e.get("value", "") for e in envs if e["name"] == sys.argv[1]), ""))
 except Exception:
     print("")
-' || true)"
+' "$1" || true
+}
+
+if [ -z "$ALLOW_SIGNUP" ]; then
+  ALLOW_SIGNUP="$(current_env ALLOW_SIGNUP)"
   ALLOW_SIGNUP="${ALLOW_SIGNUP:-true}"
 fi
+if [ -z "$ASK_ENABLED" ]; then
+  ASK_ENABLED="$(current_env ASK_ENABLED)"
+  ASK_ENABLED="${ASK_ENABLED:-false}"
+fi
+echo "▸ Ask your results (Claude on Vertex AI): ASK_ENABLED=$ASK_ENABLED"
 echo "▸ New-account sign-up: ALLOW_SIGNUP=$ALLOW_SIGNUP"
 
 BUCKET="${BUCKET:-${PROJECT_ID}-pallor}"
 ENV="DATA_BACKEND=postgres,STORAGE_BACKEND=gcs,STORAGE_BUCKET=$BUCKET"
 ENV="$ENV,AUTH_REQUIRED=true,ALLOW_SIGNUP=$ALLOW_SIGNUP,RP_NAME=MyeloTrack"
+ENV="$ENV,ASK_ENABLED=$ASK_ENABLED,VERTEX_PROJECT_ID=$PROJECT_ID,VERTEX_REGION=global"
 
 if [ -n "$HOST" ]; then
   echo "▸ Deploying with passkeys bound to: https://$HOST"

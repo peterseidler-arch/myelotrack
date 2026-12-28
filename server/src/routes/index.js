@@ -8,6 +8,7 @@ import * as auth from '../controllers/auth.js';
 import * as account from '../controllers/account.js';
 import * as password from '../controllers/password.js';
 import * as reports from '../controllers/reports.js';
+import * as ask from '../controllers/ask.js';
 import { requireAuth } from '../middleware/auth.js';
 
 /** Mount the v1 API surface (see docs/architecture.md). */
@@ -50,6 +51,9 @@ export function apiRouter() {
   r.get('/labs/analytes', labs.analytes);
   r.get('/labs', labs.list);
   r.post('/labs/import', labs.importResults);
+
+  r.get('/ask/status', ask.status);
+  r.post('/ask', ask.ask);
 
   r.get('/pallor', pallor.list);
   r.post('/pallor', pallor.uploadImage, pallor.create);
